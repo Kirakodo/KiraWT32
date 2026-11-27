@@ -310,6 +310,29 @@ static void addCardInner(JsonVariantConst c, JsonArray els, int cols, int depth)
       e = addEl(els, JsonVariantConst(), "bild", cols, 2);
       e["bild"] = img;
     }
+    // Bild-Elemente mit Position (style.left/top in %) als Punkte auf dem Bild = Grundriss
+    if (!e.isNull() && type == "picture-elements") {
+      JsonArray pts = e["punkte"].to<JsonArray>();
+      for (JsonVariantConst it : c["elements"].as<JsonArrayConst>()) {
+        String l = it["style"]["left"] | "", tp = it["style"]["top"] | "";
+        if (!it["entity"].is<const char *>() || !l.endsWith("%") || !tp.endsWith("%")) continue;
+        JsonObject p = pts.add<JsonObject>();
+        p["entity"] = it["entity"];
+        p["x"] = l.toFloat();
+        p["y"] = tp.toFloat();
+        String et = it["type"] | "";
+        if (et == "state-label" || et == "state-badge") p["wert"] = true;
+        if (String(it["tap_action"]["action"] | "") == "none") p["aktion"] = "keine";
+        const char *ic = iconFromMdi(it["icon"] | "");
+        if (ic) p["icon"] = ic;
+      }
+      if (pts.size()) {
+        e["typ"] = "grundriss";
+        e["hoehe"] = 3;
+        return;  // Punkte ersetzen die einzelnen Kacheln
+      }
+      e.remove("punkte");
+    }
     if (!e.isNull()) {
       if (c["name"].is<const char *>()) e["name"] = c["name"];
       else if (title.length()) e["name"] = title;
@@ -396,6 +419,8 @@ static void addCardInner(JsonVariantConst c, JsonArray els, int cols, int depth)
       for (JsonVariantConst x : c["cards"].as<JsonArrayConst>()) addCard(x, els, cols, depth + 1);
       if (c["card"].is<JsonObjectConst>()) addCard(c["card"], els, cols, depth + 1);
     } else {
+      String img = c["image"] | (c["background"] | (c["background_image"] | ""));
+      if (img.startsWith("/")) { JsonObject b = addEl(els, JsonVariantConst(), "bild", cols, 2); b["bild"] = img; }
       // Mushroom-Titel usw.
       if (c["title"].is<const char *>() && !c["entity"].is<const char *>()) addText(els, md_plain(stripTemplates(c["title"] | "")), 20, cols);
       collectEntities(c, els, depth);

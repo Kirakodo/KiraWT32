@@ -18,12 +18,12 @@ echo kw_kopf();
 		<div class="row g-3">
 			<div class="col-lg-6"><fieldset class="border rounded p-3 h-100">
 				<legend class="float-none w-auto px-1 fs-6 fw-bold">WLAN</legend>
-				<label class="form-label">Netzwerk (SSID)</label>
+				<label class="form-label">Netzwerk</label>
 				<div class="input-group mb-2">
-					<input class="form-control" name="wlan_ssid" list="kw-netze" required>
-					<button type="button" class="btn btn-outline-secondary" data-kw="scan">Suchen</button>
+					<select class="form-select" data-kw="ssid-liste"><option value="">Suche Netzwerke …</option></select>
+					<button type="button" class="btn btn-outline-secondary" data-kw="scan" title="Neu suchen"><i class="fas fa-sync-alt"></i></button>
 				</div>
-				<datalist id="kw-netze"></datalist>
+				<input class="form-control mb-2" name="wlan_ssid" placeholder="Name des versteckten Netzes" required hidden>
 				<label class="form-label">Passwort</label>
 				<input class="form-control" name="wlan_passwort" type="password" placeholder="leer lassen = unverändert">
 			</fieldset></div>
@@ -162,6 +162,9 @@ echo kw_kopf();
 			<button type="button" class="btn btn-outline-secondary" data-kw="update">Nach Update suchen</button>
 			<button type="button" class="btn btn-outline-secondary" data-kw="layout">Dashboard neu laden</button>
 			<button type="button" class="btn btn-outline-secondary" data-kw="neustart">Neustart</button>
+			<button type="button" class="btn btn-outline-secondary" data-kw="backup"><i class="fas fa-file-download"></i> Backup speichern</button>
+			<button type="button" class="btn btn-outline-secondary" data-kw="restore"><i class="fas fa-file-upload"></i> Backup einspielen</button>
+			<input type="file" accept=".json,application/json" data-kw="backup-datei" hidden>
 			<button type="button" class="btn btn-outline-danger" data-kw="reset">Werkseinstellungen</button>
 		</div>
 		<p class="mt-2 mb-0 fw-semibold" data-kw="meldung" role="status"></p>

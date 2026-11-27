@@ -43,6 +43,15 @@ echo kw_kopf();
 		</div>
 	</div>
 
+	<details class="mt-3"><summary>Backup der Einstellungen</summary>
+		<p class="small text-muted mt-2 mb-2">Sichert alle Einstellungen des Panels (auch WLAN-Passwort und Token) als Datei, z. B. vor „Einstellungen löschen“. Danach lässt sich das Backup wieder einspielen.</p>
+		<div class="d-flex flex-wrap gap-2">
+			<button type="button" class="btn btn-outline-secondary" data-kw="backup"><i class="fas fa-file-download"></i> Backup speichern</button>
+			<button type="button" class="btn btn-outline-secondary" data-kw="restore"><i class="fas fa-file-upload"></i> Backup einspielen</button>
+			<input type="file" accept=".json,application/json" data-kw="backup-datei" hidden>
+		</div>
+	</details>
+
 	<div class="mt-3" data-kw="fortschritt" hidden>
 		<div class="progress mb-2"><div class="progress-bar" role="progressbar" style="width:0%" data-kw="balken"></div></div>
 		<div data-kw="schritt" role="status"></div>

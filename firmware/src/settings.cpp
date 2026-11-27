@@ -162,6 +162,7 @@ static void toJson(JsonObject o, bool secrets) {
 }
 
 void settings_to_json(JsonObject out) { toJson(out, false); }
+void settings_to_json_full(JsonObject out) { toJson(out, true); }  // für Backups (mit Passwörtern)
 
 void settings_load() {
   prefs.begin("kirawt32", true);

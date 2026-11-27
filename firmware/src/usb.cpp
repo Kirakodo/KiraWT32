@@ -54,6 +54,13 @@ static void handle(const String &l) {
       ui_theme_refresh();
       layout_reload(true);
     }
+  } else if (cmd == "backup") {
+    out["typ"] = "backup";
+    out["geraet"] = "KiraWT32";
+    out["fw"] = kw_version();
+    out["mac"] = net_mac();
+    settings_to_json_full(out["cfg"].to<JsonObject>());
+    reply(out);
   } else if (cmd == "scan") {
     out["typ"] = "scan";
     net_scan(out["netze"].to<JsonArray>());

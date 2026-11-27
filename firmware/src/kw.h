@@ -102,6 +102,7 @@ void settings_save();
 void settings_reset();
 bool settings_apply_json(JsonObjectConst in);   // true = Neustart nötig
 void settings_to_json(JsonObject out);          // ohne Geheimnisse
+void settings_to_json_full(JsonObject out);
 String settings_default_panel();
 
 // ---------------- Hardware / Anzeige ----------------

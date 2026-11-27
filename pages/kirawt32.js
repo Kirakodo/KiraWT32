@@ -68,9 +68,102 @@
 		};
 	}
 
+	// ---------------- USB-Verbindung zur Firmware (gemeinsam für Loader und Konfigurator) ----------------
+	const S = {
+		port: null, reader: null, writer: null, puffer: '', warteAuf: null, log: () => {}, beimTrennen: [],
+		offen() { return !!this.writer; },
+		async oeffnen() {
+			if (!('serial' in navigator)) throw new Error('Dieser Browser kann nicht auf USB zugreifen (Chrome oder Edge verwenden).');
+			if (this.writer) return;
+			this.port = await navigator.serial.requestPort();
+			await this.port.open({ baudRate: 115200 });
+			await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+			this.writer = this.port.writable.getWriter();
+			this.lesen();
+		},
+		async schliessen() {
+			const war = !!this.port;
+			try { if (this.reader) await this.reader.cancel(); } catch {}
+			try { if (this.writer) this.writer.releaseLock(); } catch {}
+			try { if (this.port) await this.port.close(); } catch {}
+			this.port = this.reader = this.writer = null;
+			if (war) this.beimTrennen.forEach((f) => f());
+		},
+		async senden(obj, erwarte, timeout = 4000) {
+			if (!this.writer) throw new Error('Nicht verbunden');
+			const p = erwarte ? new Promise((res, rej) => {
+				const t = setTimeout(() => { this.warteAuf = null; rej(new Error('Keine Antwort vom Panel')); }, timeout);
+				this.warteAuf = { typen: erwarte, res: (d) => { clearTimeout(t); res(d); } };
+			}) : null;
+			await this.writer.write(new TextEncoder().encode(JSON.stringify(obj) + '\n'));
+			return p;
+		},
+		async info() {  // wartet, bis die Firmware antwortet (startet evtl. gerade)
+			for (let i = 0; i < 6; i++) {
+				try { return await this.senden({ cmd: 'info' }, ['info'], 1500); } catch { /* nochmal */ }
+			}
+			throw new Error('Das Panel antwortet nicht. Ist die KiraWT32-Firmware installiert?');
+		},
+		zeile(z) {
+			if (z.startsWith('@KW ')) {
+				let d;
+				try { d = JSON.parse(z.slice(4)); } catch { return; }
+				if (this.warteAuf && this.warteAuf.typen.includes(d.typ)) { const w = this.warteAuf; this.warteAuf = null; w.res(d); }
+			} else if (z.trim()) this.log(z);
+		},
+		async lesen() {
+			const dec = new TextDecoder();
+			try {
+				while (this.port && this.port.readable) {
+					this.reader = this.port.readable.getReader();
+					while (true) {
+						const { value, done } = await this.reader.read();
+						if (done) break;
+						this.puffer += dec.decode(value, { stream: true });
+						let i;
+						while ((i = this.puffer.indexOf('\n')) >= 0) { this.zeile(this.puffer.slice(0, i).replace(/\r$/, '')); this.puffer = this.puffer.slice(i + 1); }
+					}
+					this.reader.releaseLock();
+				}
+			} catch (e) { this.log('Lesefehler: ' + e.message); }
+		}
+	};
+	if ('serial' in navigator) navigator.serial.addEventListener('disconnect', (e) => { if (S.port && e.target === S.port) S.schliessen(); });
+
+	// Backup: alle Einstellungen (mit Passwörtern und Token) als Datei, und wieder einspielen
+	async function mitPanel(fn) {
+		const selbst = !S.offen();
+		await S.oeffnen();
+		try { await S.info(); return await fn(); } finally { if (selbst) await S.schliessen(); }
+	}
+	async function backupSpeichern(meld) {
+		try {
+			const b = await mitPanel(() => S.senden({ cmd: 'backup' }, ['backup'], 5000));
+			const datei = { kirawt32_backup: 1, erstellt: new Date().toISOString(), firmware: b.fw, mac: b.mac, cfg: b.cfg };
+			const a = document.createElement('a');
+			a.href = URL.createObjectURL(new Blob([JSON.stringify(datei, null, 2)], { type: 'application/json' }));
+			a.download = 'kirawt32-backup-' + (b.cfg.panel_name || 'panel') + '-' + new Date().toISOString().slice(0, 10) + '.json';
+			a.click();
+			meld('Backup gespeichert ✓ Die Datei enthält WLAN-Passwort und Token, bitte sicher aufbewahren.', 'ok');
+		} catch (e) { if (e.name !== 'NotFoundError') meld('Backup fehlgeschlagen: ' + e.message, 'fehler'); }
+	}
+	async function backupEinspielen(file, meld) {
+		try {
+			const d = JSON.parse(await file.text());
+			if (!d || d.kirawt32_backup !== 1 || typeof d.cfg !== 'object') throw new Error('Keine KiraWT32-Backup-Datei.');
+			if (!confirm('Backup vom ' + (d.erstellt || '?').slice(0, 10) + ' (Panel „' + (d.cfg.panel_name || '?') + '“) auf das verbundene Panel spielen? Die aktuellen Einstellungen werden ersetzt.')) return;
+			const cfg = { ...d.cfg };
+			for (const k of Object.keys(cfg)) if (k.endsWith('_gesetzt')) delete cfg[k];
+			await mitPanel(async () => {
+				const r = await S.senden({ cmd: 'set', cfg }, ['gespeichert'], 5000);
+				if (!r.neustart) await S.senden({ cmd: 'neustart' }, ['ok']).catch(() => {});
+			});
+			meld('Backup eingespielt ✓ Das Panel startet neu.', 'ok');
+		} catch (e) { if (e.name !== 'NotFoundError') meld('Einspielen fehlgeschlagen: ' + e.message, 'fehler'); }
+	}
+
 	// ---------------- Loader: eigener Installer (esptool-js) ----------------
 	// Konfigurator gibt den USB-Anschluss frei, bevor installiert wird (wird unten gesetzt)
-	let konfigTrennen = async () => {};
 	const lbox = document.getElementById('kw-loader');
 	if (lbox) {
 		const el = (n) => q(n, lbox) || document.createElement('div');  // fehlende Elemente (ältere Loader.php) stören nicht
@@ -107,7 +200,7 @@
 			try {
 				await schliessen();
 				el('pruefen').disabled = true;
-				await konfigTrennen();
+				await S.schliessen();
 				port = await navigator.serial.requestPort();
 				zeige('Prüfe das Gerät …', 0);
 				const [{ ESPLoader, Transport }, man] = await Promise.all([import(BASIS + 'esptool/esptool.js'), manifest()]);
@@ -175,6 +268,11 @@
 			knopf.disabled = el('abbrechen').disabled = false;
 			await schliessen();
 		};
+		const lMeld = (t, art) => zeige(t, null, art);
+		const lDatei = q('backup-datei', lbox);
+		if (q('backup', lbox)) el('backup').onclick = async () => { await schliessen(); backupSpeichern(lMeld); };
+		if (q('restore', lbox)) el('restore').onclick = () => lDatei.click();
+		if (lDatei) lDatei.onchange = async () => { await schliessen(); if (lDatei.files[0]) await backupEinspielen(lDatei.files[0], lMeld); lDatei.value = ''; };
 		if (q('pruefen', lbox)) {
 			el('pruefen').onclick = pruefen;
 			el('installieren').onclick = installieren;
@@ -188,7 +286,6 @@
 	if (!box) return;
 	const form = q('form', box);
 	const logEl = q('log', box);
-	let port = null, reader = null, writer = null, puffer = '', warteAuf = null, haUrl = '';
 
 	const log = (t) => {
 		logEl.textContent += t + '\n';
@@ -239,59 +336,16 @@
 		invertiert: tr.querySelector('[data-g=invertiert]').checked
 	})).filter((g) => g.modus !== 'aus');
 
-	async function senden(obj, erwarte, timeout = 4000) {
-		if (!writer) throw new Error('Nicht verbunden');
-		const p = erwarte ? new Promise((res, rej) => {
-			const t = setTimeout(() => { warteAuf = null; rej(new Error('Keine Antwort vom Panel')); }, timeout);
-			warteAuf = { typen: erwarte, res: (d) => { clearTimeout(t); res(d); } };
-		}) : null;
-		await writer.write(new TextEncoder().encode(JSON.stringify(obj) + '\n'));
-		return p;
-	}
-
-	function zeile(z) {
-		if (z.startsWith('@KW ')) {
-			let d;
-			try { d = JSON.parse(z.slice(4)); } catch { return; }
-			if (warteAuf && warteAuf.typen.includes(d.typ)) { const w = warteAuf; warteAuf = null; w.res(d); }
-		} else if (z.trim()) log(z);
-	}
-
-	async function lesen() {
-		const dec = new TextDecoder();
-		try {
-			while (port && port.readable) {
-				reader = port.readable.getReader();
-				while (true) {
-					const { value, done } = await reader.read();
-					if (done) break;
-					puffer += dec.decode(value, { stream: true });
-					let i;
-					while ((i = puffer.indexOf('\n')) >= 0) { zeile(puffer.slice(0, i).replace(/\r$/, '')); puffer = puffer.slice(i + 1); }
-				}
-				reader.releaseLock();
-			}
-		} catch (e) { log('Lesefehler: ' + e.message); }
-	}
-
 	async function verbinden() {
 		try {
 			if (!('serial' in navigator)) throw new Error('Dieser Browser kann nicht auf USB zugreifen (Chrome oder Edge verwenden).');
-			port = await navigator.serial.requestPort();
-			await port.open({ baudRate: 115200 });
-			await port.setSignals({ dataTerminalReady: false, requestToSend: false });
-			writer = port.writable.getWriter();
-			lesen();
+			await S.oeffnen();
 			status('verbunden …', false);
 			q('verbinden', box).hidden = true;
 			q('trennen', box).hidden = false;
-			let info = null;
-			for (let i = 0; i < 6 && !info; i++) {
-				try { info = await senden({ cmd: 'info' }, ['info'], 1500); } catch { /* Panel startet evtl. noch */ }
-			}
-			if (!info) throw new Error('Das Panel antwortet nicht. Ist die KiraWT32-Firmware installiert (Loader)?');
-			zeigeInfo(info);
+			zeigeInfo(await S.info());
 			status('verbunden', true);
+			wlanSuchen();
 		} catch (e) {
 			const g = q('geraet', box);
 			g.hidden = false;
@@ -301,15 +355,14 @@
 	}
 
 	async function trennen() {
-		try { if (reader) await reader.cancel(); } catch {}
-		try { if (writer) writer.releaseLock(); } catch {}
-		try { if (port) await port.close(); } catch {}
-		port = reader = writer = null;
+		await S.schliessen();
+	}
+	S.beimTrennen.push(() => {
 		status('nicht verbunden', false);
 		q('verbinden', box).hidden = false;
 		q('trennen', box).hidden = true;
-	}
-	konfigTrennen = async () => { if (port) await trennen(); };
+	});
+	S.log = log;
 
 	function zeigeInfo(d) {
 		const g = q('geraet', box);
@@ -333,12 +386,16 @@
 		gesetzt('ha_token', 'gespeichert – leer = unverändert', 'Token einfügen');
 		gesetzt('mqtt_passwort', 'gespeichert – leer = unverändert', 'Passwort');
 		gpioTabelle(d.gpio_pins, c.gpio);
+		if (c.wlan_ssid && ![...ssidListe.options].some((o) => o.value === c.wlan_ssid))
+			ssidListe.insertAdjacentHTML('afterbegin', `<option value="${esc(c.wlan_ssid)}">${esc(c.wlan_ssid)}</option>`);
+		if (c.wlan_ssid) ssidListe.value = c.wlan_ssid;
+		ssidAnders();
 		form.hidden = false;
 		sichtbar();
 	}
 
 	async function aktualisieren() {
-		try { zeigeInfo(await senden({ cmd: 'info' }, ['info'])); } catch {}
+		try { zeigeInfo(await S.senden({ cmd: 'info' }, ['info'])); } catch {}
 	}
 
 	form.addEventListener('submit', async (e) => {
@@ -353,7 +410,7 @@
 		for (const f of ['wlan_passwort', 'ha_token', 'mqtt_passwort']) if (!cfg[f]) delete cfg[f];
 		cfg.gpio = gpioWerte();
 		try {
-			const r = await senden({ cmd: 'set', cfg }, ['gespeichert']);
+			const r = await S.senden({ cmd: 'set', cfg }, ['gespeichert']);
 			form.wlan_passwort.value = form.ha_token.value = form.mqtt_passwort.value = '';
 			if (r.neustart) { meldung('Gespeichert. Das Panel startet neu und verbindet sich …', 'ok'); setTimeout(aktualisieren, 9000); }
 			else { meldung('Gespeichert ✓', 'ok'); setTimeout(aktualisieren, 1500); }
@@ -361,21 +418,35 @@
 	});
 
 	const knopf = (name, fn) => { const b = q(name, box); if (b) b.onclick = fn; };
-	knopf('scan', async () => {
+	// WLAN: Auswahlliste aus dem Scan, „Anderes Netz“ zeigt ein Textfeld
+	const ssidEcht = !!q('ssid-liste', box), ssidListe = q('ssid-liste', box) || document.createElement('select'), ssidFeld = form.wlan_ssid;
+	const ssidAnders = () => { if (!ssidEcht) return; ssidFeld.hidden = ssidListe.value !== '__anders'; if (ssidListe.value !== '__anders') ssidFeld.value = ssidListe.value; };
+	ssidListe.onchange = ssidAnders;
+	async function wlanSuchen() {
+		if (!ssidEcht) return;
 		const b = q('scan', box);
 		b.disabled = true;
-		b.textContent = 'Suche …';
+		b.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+		const aktuell = ssidFeld.value;
 		try {
-			const r = await senden({ cmd: 'scan' }, ['scan'], 15000);
-			document.getElementById('kw-netze').innerHTML = r.netze.sort((a, c) => c.rssi - a.rssi)
-				.map((n) => `<option value="${esc(n.ssid)}">${n.rssi} dBm${n.sicher ? '' : ' (offen)'}</option>`).join('');
-			meldung(r.netze.length + ' Netzwerke gefunden. Ins Feld klicken zur Auswahl.', 'ok');
+			const r = await S.senden({ cmd: 'scan' }, ['scan'], 15000);
+			const netze = [];
+			for (const n of r.netze.sort((a, c) => c.rssi - a.rssi)) if (n.ssid && !netze.some((x) => x.ssid === n.ssid)) netze.push(n);
+			const balken = (rssi) => (rssi > -55 ? '▂▄▆█' : rssi > -67 ? '▂▄▆' : rssi > -78 ? '▂▄' : '▂');
+			let html = netze.map((n) => `<option value="${esc(n.ssid)}">${esc(n.ssid)}  ${balken(n.rssi)}${n.sicher ? '' : ' (offen)'}</option>`).join('');
+			if (aktuell && !netze.some((n) => n.ssid === aktuell)) html = `<option value="${esc(aktuell)}">${esc(aktuell)} (gespeichert, nicht in Reichweite)</option>` + html;
+			ssidListe.innerHTML = html + '<option value="__anders">Anderes Netz (versteckt) …</option>';
+			ssidListe.value = aktuell || (netze[0] ? netze[0].ssid : '__anders');
+			if (!ssidListe.value) ssidListe.value = '__anders';
+			ssidAnders();
+			if (!aktuell && ssidListe.value === '__anders') ssidFeld.value = '';
 		} catch (err) { meldung(err.message, 'fehler'); }
 		b.disabled = false;
-		b.textContent = 'Suchen';
-	});
+		b.innerHTML = '<i class="fas fa-sync-alt"></i>';
+	}
+	knopf('scan', wlanSuchen);
 	const befehl = (cmd, text, warte) => async () => {
-		try { await senden({ cmd }, ['ok']); meldung(text, 'ok'); setTimeout(aktualisieren, warte); }
+		try { await S.senden({ cmd }, ['ok']); meldung(text, 'ok'); setTimeout(aktualisieren, warte); }
 		catch (err) { meldung(err.message, 'fehler'); }
 	};
 	knopf('update', befehl('update', 'Update-Prüfung gestartet. Ist eine neue Version da, wird sie installiert.', 8000));
@@ -387,5 +458,12 @@
 	});
 	knopf('verbinden', verbinden);
 	knopf('trennen', trennen);
-	if ('serial' in navigator) navigator.serial.addEventListener('disconnect', (e) => { if (port && e.target === port) trennen(); });
+	knopf('backup', () => backupSpeichern(meldung));
+	const bDatei = q('backup-datei', box);
+	knopf('restore', () => bDatei.click());
+	if (bDatei) bDatei.onchange = async () => {
+		if (bDatei.files[0]) await backupEinspielen(bDatei.files[0], meldung);
+		bDatei.value = '';
+		setTimeout(aktualisieren, 9000);
+	};
 })();

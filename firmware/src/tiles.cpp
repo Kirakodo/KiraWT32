@@ -669,6 +669,51 @@ static void cameraFetch(Tile *t) {
   t->fetchedOnce = true;
 }
 
+// ---------------- Grundriss: Bild mit Punkten (Entitäten) ----------------
+static lv_obj_t *tileFloor(const TileCtx &c) {
+  lv_obj_t *o = tileCamera(c);
+  Tile *t = tiles.back();
+  int sz = 34;
+  for (JsonObjectConst p : c.def["punkte"].as<JsonArrayConst>()) {
+    String ent = p["entity"] | "";
+    if (!ent.length()) continue;
+    float x = p["x"] | 50.0f, y = p["y"] | 50.0f;
+    lv_obj_t *b = lv_obj_create(t->card);
+    lv_obj_set_size(b, sz, sz);
+    lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(b, 2, 0);
+    lv_obj_set_style_border_color(b, lv_color_white(), 0);
+    lv_obj_set_style_bg_color(b, th.card, 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_80, 0);
+    lv_obj_set_style_pad_all(b, 0, 0);
+    lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_pos(b, (int)(x / 100 * c.w) - sz / 2, (int)(y / 100 * c.h) - sz / 2);
+    String dom = domainOf(ent);
+    const char *ic = iconByName(p["icon"] | "", dom == "light" ? ICO_LIGHT : dom == "sensor" || dom == "binary_sensor" ? ICO_INFO : ICO_POWER);
+    lv_obj_t *l = mkLabel(b, &kw_font_14, th.textDim, ic);
+    lv_obj_center(l);
+    String *eid = new String(ent);  // lebt bis zum Neuaufbau (kleines Leck pro Layout, bewusst)
+    bool tap = String(p["aktion"] | "") != "keine" && dom != "sensor" && dom != "binary_sensor";
+    if (tap) lv_obj_add_event_cb(b, [](lv_event_t *e) {
+      String &id = *(String *)lv_event_get_user_data(e);
+      ha_call(domainOf(id) == "lock" ? "lock" : "homeassistant", "toggle", id);
+    }, LV_EVENT_CLICKED, eid);
+    bool showVal = p["wert"] | (dom == "sensor");
+    ha_watch(ent, [b, l, ic, showVal, sz](const String &, const Entity &e) {
+      bool on = isOn(e.state);
+      lv_obj_set_style_bg_color(b, on ? th.accent : th.card, 0);
+      lv_obj_set_style_text_color(l, on ? lv_color_white() : th.textDim, 0);
+      if (showVal) {
+        lv_label_set_text(l, fmt_state(&e).c_str());
+        lv_obj_set_width(b, LV_SIZE_CONTENT);
+        lv_obj_set_style_pad_hor(b, 6, 0);
+        lv_obj_set_style_radius(b, sz / 2, 0);
+      }
+    });
+  }
+  return o;
+}
+
 // ---------------- Alarmanlage ----------------
 static const char *keyMap[] = {"1", "2", "3", "\n", "4", "5", "6", "\n", "7", "8", "9", "\n", ICO_BACKSPACE, "0", ICO_CLOSE, ""};
 
@@ -1068,8 +1113,9 @@ lv_obj_t *tile_create(const TileCtx &c) {
   else if (typ == "gauge") o = tileGauge(c);
   else if (typ == "graph") o = tileGraph(c);
   else if (typ == "bild") o = tileCamera(c);
+  else if (typ == "grundriss") o = tileFloor(c);
   if (o) {
-    tiles.back()->type = typ == "bild" ? "kamera" : typ;
+    tiles.back()->type = (typ == "bild" || typ == "grundriss") ? "kamera" : typ;
     if (c.def["bedingungen"].is<JsonArrayConst>()) watchConditions(o, c.def["bedingungen"]);
     return o;
   }
