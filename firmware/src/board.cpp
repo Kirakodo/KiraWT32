@@ -166,7 +166,10 @@ bool board_jpg_to_rgb565(const uint8_t *jpg, size_t len, uint16_t *out, int w, i
   }
   spr->fillScreen(TFT_BLACK);
   // Bildgröße lesen und passend skalieren
-  bool ok = spr->drawJpg(jpg, len, 0, 0, w, h, 0, 0, 0.0f, 0.0f, lgfx::datum_t::middle_center);
+  // JPEG oder PNG (an der Kennung erkannt); scale 0 = einpassen
+  bool png = len > 8 && jpg[0] == 0x89 && jpg[1] == 'P' && jpg[2] == 'N' && jpg[3] == 'G';
+  bool ok = png ? spr->drawPng(jpg, len, 0, 0, w, h, 0, 0, 0.0f, 0.0f, lgfx::datum_t::middle_center)
+                : spr->drawJpg(jpg, len, 0, 0, w, h, 0, 0, 0.0f, 0.0f, lgfx::datum_t::middle_center);
   if (!ok) return false;
   const uint16_t *src = (const uint16_t *)spr->getBuffer();
   for (int i = 0; i < w * h; i++) {

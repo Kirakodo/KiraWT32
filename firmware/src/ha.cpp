@@ -19,6 +19,11 @@ static std::map<uint32_t, ResultCb> pending;
 struct EvSub { String type; uint32_t id; std::vector<EventCb> cbs; };
 static std::vector<EvSub> evSubs;
 static bool needResub = false;
+// Abos mit eigenen Ereignissen (z. B. render_template): werden nach jedem Verbinden neu gesendet
+struct Stream { String cmd; EventCb cb; uint32_t id; };
+static std::vector<Stream> streams;
+static String userName;
+
 static uint32_t lastConnectTry = 0;
 
 bool ha_parse_url(String &host, uint16_t &port, bool &ssl) {
@@ -57,6 +62,14 @@ static void sendJson(JsonDocument &d) {
   String s;
   serializeJson(d, s);
   ws.sendTXT(s);
+}
+
+static void sendStream(Stream &st) {
+  JsonDocument d(SpiRamAllocator::instance());
+  if (deserializeJson(d, st.cmd)) return;
+  st.id = msgId++;
+  d["id"] = st.id;
+  sendJson(d);
 }
 
 static void subscribe() {
@@ -109,6 +122,10 @@ static void onText(uint8_t *payload, size_t len) {
       sendJson(x);
     }
     subscribe();
+    for (auto &st : streams) sendStream(st);
+    JsonDocument u;
+    u["type"] = "auth/current_user";
+    ha_request(u, [](bool ok, JsonVariantConst r) { if (ok) userName = r["name"] | ""; });
   } else if (!strcmp(type, "auth_invalid")) {
     authed = false;
     authFailed = true;
@@ -118,6 +135,9 @@ static void onText(uint8_t *payload, size_t len) {
     uint32_t id = d["id"] | 0;
     JsonObjectConst ev = d["event"];
     bool handled = false;
+    for (auto &st : streams)
+      if (st.id && id == st.id) { st.cb(ev); handled = true; break; }
+    if (!handled)
     for (auto &es : evSubs)
       if (es.id && id == es.id) {
         JsonObjectConst data = ev["data"];
@@ -178,6 +198,7 @@ static void wsEvent(WStype_t t, uint8_t *payload, size_t len) {
       authed = false;
       entSub = evSub = 0;
       for (auto &es : evSubs) es.id = 0;
+      for (auto &st : streams) st.id = 0;
       for (auto &p : pending) {
         JsonDocument e;
         e["message"] = "Verbindung getrennt";
@@ -235,6 +256,15 @@ void ha_watch(const String &id, EntityCb cb) {
 
 void ha_clear_watches() {
   watches.clear();
+  for (auto &st : streams)
+    if (authed && st.id) {
+      JsonDocument u;
+      u["id"] = msgId++;
+      u["type"] = "unsubscribe_events";
+      u["subscription"] = st.id;
+      sendJson(u);
+    }
+  streams.clear();
   needResub = true;
 }
 
@@ -336,3 +366,14 @@ bool ha_http_get(const String &path, String *body, uint8_t **bin, size_t *binLen
   http.end();
   return true;
 }
+
+void ha_stream(JsonDocument &cmd, EventCb cb) {
+  Stream st;
+  serializeJson(cmd, st.cmd);
+  st.cb = cb;
+  st.id = 0;
+  streams.push_back(st);
+  if (authed) sendStream(streams.back());
+}
+
+const String &ha_user_name() { return userName; }

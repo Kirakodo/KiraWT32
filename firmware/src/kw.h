@@ -205,6 +205,10 @@ void ha_fire(const char *eventType, JsonObjectConst data);
 using ResultCb = std::function<void(bool ok, JsonVariantConst result)>;
 void ha_request(JsonDocument &cmd, ResultCb cb);
 void ha_on_event(const char *eventType, EventCb cb);
+void ha_stream(JsonDocument &cmd, EventCb cb);   // Abo mit eigenen Ereignissen (Callback bekommt "event"), endet bei ha_clear_watches
+const String &ha_user_name();                     // Name des HA-Benutzers zum Token
+String md_plain(String s);                        // Markdown grob in Klartext
+extern uint32_t tiles_gen;                        // ändert sich bei jedem Neuaufbau (für verspätete Antworten)
 int ui_current_page();
 uint8_t ui_brightness();
 bool ui_display_on();

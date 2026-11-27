@@ -1,6 +1,7 @@
 // Kacheln: alle Element-Typen des Layouts
 #include "kw.h"
 #include <time.h>
+#include <memory>
 
 struct Tile {
   String type, entity, domain, name, attribute, service, unit;
@@ -14,7 +15,16 @@ struct Tile {
   const char *iconOn = ICO_POWER, *iconOff = ICO_POWER;
   lv_image_dsc_t dsc{};
   uint16_t *pix = nullptr;
+  String path;                       // Bild: Pfad in HA (statt Kamera-Proxy)
+  std::vector<String> ents;          // Graph: Entitäten / Statistiken
+  uint16_t hours = 24;               // Graph: Zeitraum
+  bool stats = false, busy = false;  // Graph: Statistik statt Verlauf, Abfrage läuft
+  lv_obj_t *chart = nullptr;
+  lv_chart_series_t *ser[4] = {};
+  float vmin = 0, vmax = 100;        // Gauge
 };
+
+uint32_t tiles_gen = 1;
 
 static std::vector<Tile *> tiles;
 static lv_obj_t *dlg = nullptr;     // Detail-Dialog (Licht, Alarm)
@@ -359,7 +369,7 @@ static lv_obj_t *tileSwitch(const TileCtx &c, bool light) {
     else { t->iconOn = ICO_TOGGLE_ON; t->iconOff = ICO_TOGGLE_OFF; }
   }
   addIconName(t, true);
-  lv_obj_add_event_cb(t->card, toggleCb, LV_EVENT_SHORT_CLICKED, t);
+  if (String(c.def["aktion"] | "") != "keine") lv_obj_add_event_cb(t->card, toggleCb, LV_EVENT_SHORT_CLICKED, t);
   if (light || t->domain == "light")
     lv_obj_add_event_cb(t->card, [](lv_event_t *e) { lightDialog((Tile *)lv_event_get_user_data(e)); }, LV_EVENT_LONG_PRESSED, t);
   ha_watch(t->entity, [t](const String &, const Entity &e) {
@@ -604,7 +614,8 @@ static lv_obj_t *tileCamera(const TileCtx &c) {
   Tile *t = baseTile(c, ICO_CAMERA);
   lv_obj_set_style_pad_all(t->card, 0, 0);
   lv_obj_set_style_clip_corner(t->card, true, 0);
-  t->interval = (uint32_t)(c.def["intervall"] | 10) * 1000;
+  t->path = c.def["bild"] | "";
+  t->interval = (uint32_t)(c.def["intervall"] | (t->path.length() ? 3600 : 10)) * 1000;
   if (t->interval < 2000) t->interval = 2000;
   t->img = lv_image_create(t->card);
   lv_obj_set_size(t->img, c.w, c.h);
@@ -629,7 +640,11 @@ static lv_obj_t *tileCamera(const TileCtx &c) {
   t->value = mkLabel(t->card, &kw_font_28, th.textDim, ICO_CAMERA);
   lv_obj_center(t->value);
   lv_obj_add_event_cb(t->card, [](lv_event_t *e) { ((Tile *)lv_event_get_user_data(e))->lastFetch = 0; }, LV_EVENT_CLICKED, t);
-  ha_watch(t->entity, [t](const String &, const Entity &e) { nameFromEntity(t, e); });
+  if (t->entity.length())
+    ha_watch(t->entity, [t](const String &, const Entity &e) {
+      nameFromEntity(t, e);
+      if (t->domain == "image") t->lastFetch = 0;  // Bild-Entität geändert -> neu laden
+    });
   return t->card;
 }
 
@@ -638,7 +653,9 @@ static void cameraFetch(Tile *t) {
   uint8_t *jpg = nullptr;
   size_t len = 0;
   int st = 0;
-  String path = "/api/camera_proxy/" + t->entity + "?width=" + String(t->w) + "&height=" + String(t->h);
+  String path = t->path.length() ? t->path
+               : t->domain == "image" ? "/api/image_proxy/" + t->entity
+               : "/api/camera_proxy/" + t->entity + "?width=" + String(t->w) + "&height=" + String(t->h);
   if (ha_http_get(path, nullptr, &jpg, &len, &st)) {
     if (board_jpg_to_rgb565(jpg, len, t->pix, t->w, t->h)) {
       lv_image_cache_drop(&t->dsc);
@@ -774,7 +791,246 @@ static lv_obj_t *tileText(const TileCtx &c) {
   String al = c.def["ausrichtung"] | "links";
   lv_obj_set_style_text_align(t->value, al == "mitte" ? LV_TEXT_ALIGN_CENTER : al == "rechts" ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT, 0);
   lv_obj_align(t->value, LV_ALIGN_LEFT_MID, 0, 0);
+  // Höhe passt sich dem Text an (mindestens die Rasterhöhe)
+  lv_obj_set_height(t->card, LV_SIZE_CONTENT);
+  lv_obj_set_style_min_height(t->card, c.def["hoehe"].is<int>() ? c.h : 40, 0);
   return t->card;
+}
+
+// ---------------- Markdown mit Vorlagen (rendert Home Assistant) ----------------
+static lv_obj_t *tileMarkdown(const TileCtx &c) {
+  lv_obj_t *o = tileText(c);
+  Tile *t = tiles.back();
+  lv_label_set_text(t->value, "…");
+  JsonDocument cmd;
+  cmd["type"] = "render_template";
+  cmd["template"] = c.def["vorlage"] | "";
+  cmd["strict"] = false;
+  cmd["report_errors"] = false;
+  JsonObject vars = cmd["variables"].to<JsonObject>();
+  vars["user"] = ha_user_name().length() ? ha_user_name() : cfg.panel;
+  vars["panel"] = cfg.panel;
+  uint32_t gen = tiles_gen;
+  ha_stream(cmd, [t, gen](JsonObjectConst ev) {
+    if (gen != tiles_gen) return;
+    if (ev["result"].is<const char *>()) lv_label_set_text(t->value, md_plain(ev["result"].as<const char *>()).c_str());
+    else if (ev["result"].is<JsonVariantConst>() && !ev["result"].isNull()) lv_label_set_text(t->value, ev["result"].as<String>().c_str());
+  });
+  return o;
+}
+
+// ---------------- Gauge ----------------
+static lv_obj_t *tileGauge(const TileCtx &c) {
+  Tile *t = baseTile(c, ICO_INFO);
+  t->vmin = c.def["min"] | 0.0f;
+  t->vmax = c.def["max"] | 100.0f;
+  if (t->vmax <= t->vmin) t->vmax = t->vmin + 1;
+  if (c.def["stufen"].is<JsonObjectConst>()) t->data.set(c.def["stufen"]);
+  int d = min(c.w, c.h - 22) - 8;
+  t->slider = lv_arc_create(t->card);
+  lv_obj_set_size(t->slider, d, d);
+  lv_arc_set_bg_angles(t->slider, 135, 45);
+  lv_arc_set_range(t->slider, 0, 1000);
+  lv_arc_set_value(t->slider, 0);
+  lv_obj_remove_style(t->slider, nullptr, LV_PART_KNOB);
+  lv_obj_remove_flag(t->slider, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_style_arc_width(t->slider, d / 9, LV_PART_MAIN);
+  lv_obj_set_style_arc_width(t->slider, d / 9, LV_PART_INDICATOR);
+  lv_obj_set_style_arc_color(t->slider, th.cardOn, LV_PART_MAIN);
+  lv_obj_set_style_arc_color(t->slider, th.accent, LV_PART_INDICATOR);
+  lv_obj_align(t->slider, LV_ALIGN_TOP_MID, 0, 0);
+  t->value = mkLabel(t->card, d > 120 ? &kw_font_28 : &kw_font_20, th.text, "–");
+  lv_obj_align_to(t->value, t->slider, LV_ALIGN_CENTER, 0, 0);
+  t->title = mkLabel(t->card, &kw_font_14, th.textDim, t->name.c_str());
+  lv_label_set_long_mode(t->title, LV_LABEL_LONG_DOT);
+  lv_obj_set_width(t->title, c.w - 20);
+  lv_obj_set_style_text_align(t->title, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(t->title, LV_ALIGN_BOTTOM_MID, 0, 0);
+  ha_watch(t->entity, [t](const String &, const Entity &e) {
+    nameFromEntity(t, e);
+    float v = t->attribute.length() ? e.attr[t->attribute].as<float>() : e.state.toFloat();
+    bool num = e.state.length() && (isdigit(e.state[0]) || e.state[0] == '-');
+    float p = (v - t->vmin) / (t->vmax - t->vmin);
+    lv_arc_set_value(t->slider, num ? (int)(constrain(p, 0.0f, 1.0f) * 1000) : 0);
+    // Farbstufen wie in HA: ab "red" rot, ab "yellow" gelb, ab "green" grün
+    lv_color_t col = th.accent;
+    JsonObjectConst sv = t->data.as<JsonObjectConst>();
+    if (sv["green"].is<float>() && v >= sv["green"].as<float>()) col = th.ok;
+    if (sv["yellow"].is<float>() && v >= sv["yellow"].as<float>()) col = lv_color_hex(0xFFC107);
+    if (sv["red"].is<float>() && v >= sv["red"].as<float>()) col = th.warn;
+    lv_obj_set_style_arc_color(t->slider, col, LV_PART_INDICATOR);
+    String s = num ? fmtNum(v, fabs(v - round(v)) > 0.01) : fmt_state(&e);
+    if (num) {
+      String u = t->unit.length() ? t->unit : String(e.attr["unit_of_measurement"] | "");
+      if (u.length()) s += " " + u;
+    }
+    lv_label_set_text(t->value, s.c_str());
+  });
+  return t->card;
+}
+
+// ---------------- Verlaufs- / Statistik-Graph ----------------
+static const uint16_t GRAPH_PTS = 48;
+static const uint32_t GRAPH_COL[] = {0x03A9F4, 0xFF9800, 0x4CAF50, 0xE91E63};
+
+static lv_obj_t *tileGraph(const TileCtx &c) {
+  Tile *t = baseTile(c, ICO_INFO);
+  for (JsonVariantConst v : c.def["entities"].as<JsonArrayConst>())
+    if (t->ents.size() < 4 && v.is<const char *>()) t->ents.push_back(v.as<const char *>());
+  if (t->ents.empty() && t->entity.length()) t->ents.push_back(t->entity);
+  if (!t->entity.length() && !t->ents.empty()) t->entity = t->ents[0];
+  t->hours = constrain((int)(c.def["stunden"] | 24), 1, 24 * 30);
+  t->stats = String(c.def["quelle"] | "") == "statistik";
+  t->interval = t->stats ? 30 * 60000UL : 5 * 60000UL;
+  t->title = mkLabel(t->card, &kw_font_14, th.textDim, t->name.c_str());
+  lv_label_set_long_mode(t->title, LV_LABEL_LONG_DOT);
+  lv_obj_set_width(t->title, c.w - 90);
+  lv_obj_align(t->title, LV_ALIGN_TOP_LEFT, 0, 0);
+  t->value = mkLabel(t->card, &kw_font_20, th.text, "");
+  lv_obj_align(t->value, LV_ALIGN_TOP_RIGHT, 0, -3);
+  t->chart = lv_chart_create(t->card);
+  lv_obj_set_size(t->chart, c.w - 20, c.h - 44);
+  lv_obj_align(t->chart, LV_ALIGN_BOTTOM_MID, 0, 0);
+  lv_chart_set_type(t->chart, LV_CHART_TYPE_LINE);
+  lv_chart_set_point_count(t->chart, GRAPH_PTS);
+  lv_chart_set_div_line_count(t->chart, 3, 0);
+  lv_obj_set_style_bg_opa(t->chart, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_border_width(t->chart, 0, 0);
+  lv_obj_set_style_pad_all(t->chart, 2, 0);
+  lv_obj_set_style_line_color(t->chart, th.cardOn, LV_PART_MAIN);
+  lv_obj_set_style_size(t->chart, 0, 0, LV_PART_INDICATOR);  // keine Punkte
+  lv_obj_set_style_line_width(t->chart, 2, LV_PART_ITEMS);
+  lv_obj_remove_flag(t->chart, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_flag(t->chart, LV_OBJ_FLAG_EVENT_BUBBLE);
+  for (size_t i = 0; i < t->ents.size(); i++) {
+    t->ser[i] = lv_chart_add_series(t->chart, lv_color_hex(GRAPH_COL[i]), LV_CHART_AXIS_PRIMARY_Y);
+    lv_chart_set_all_value(t->chart, t->ser[i], LV_CHART_POINT_NONE);
+  }
+  lv_obj_add_event_cb(t->card, [](lv_event_t *e) { ((Tile *)lv_event_get_user_data(e))->lastFetch = 0; }, LV_EVENT_CLICKED, t);
+  if (t->entity.indexOf('.') > 0 && t->entity.indexOf(':') < 0)
+    ha_watch(t->entity, [t](const String &, const Entity &e) {
+      nameFromEntity(t, e);
+      lv_label_set_text(t->value, fmt_state(&e).c_str());
+    });
+  return t->card;
+}
+
+static void graphFill(Tile *t, std::vector<std::vector<float>> &vals) {
+  float lo = 1e30, hi = -1e30;
+  for (auto &v : vals)
+    for (float x : v)
+      if (!isnan(x)) { lo = min(lo, x); hi = max(hi, x); }
+  if (lo > hi) return;
+  if (hi - lo < 0.1f) { hi += 0.5f; lo -= 0.5f; }
+  float pad = (hi - lo) * 0.08f;
+  lv_chart_set_range(t->chart, LV_CHART_AXIS_PRIMARY_Y, (int32_t)floorf((lo - pad) * 10), (int32_t)ceilf((hi + pad) * 10));
+  for (size_t i = 0; i < vals.size() && i < 4; i++)
+    for (uint16_t k = 0; k < GRAPH_PTS; k++)
+      lv_chart_set_value_by_id(t->chart, t->ser[i], k, isnan(vals[i][k]) ? LV_CHART_POINT_NONE : (int32_t)lroundf(vals[i][k] * 10));
+  lv_chart_refresh(t->chart);
+}
+
+static void graphFetch(Tile *t) {
+  time_t now = time(nullptr);
+  if (now < 1600000000 || t->ents.empty() || t->busy) return;  // Uhrzeit noch nicht gestellt
+  time_t start = now - (time_t)t->hours * 3600;
+  char iso[32];
+  strftime(iso, sizeof iso, "%Y-%m-%dT%H:%M:%SZ", gmtime(&start));
+  JsonDocument cmd;
+  if (t->stats) {
+    cmd["type"] = "recorder/statistics_during_period";
+    cmd["period"] = t->hours > 72 ? "day" : "hour";
+    JsonArray ty = cmd["types"].to<JsonArray>();
+    ty.add("mean");
+    ty.add("state");
+    ty.add("sum");
+    JsonArray ids = cmd["statistic_ids"].to<JsonArray>();
+    for (auto &e : t->ents) ids.add(e);
+  } else {
+    cmd["type"] = "history/history_during_period";
+    cmd["minimal_response"] = true;
+    cmd["no_attributes"] = true;
+    cmd["significant_changes_only"] = false;
+    JsonArray ids = cmd["entity_ids"].to<JsonArray>();
+    for (auto &e : t->ents) ids.add(e);
+  }
+  cmd["start_time"] = iso;
+  t->busy = true;
+  uint32_t gen = tiles_gen;
+  ha_request(cmd, [t, gen, start, now](bool ok, JsonVariantConst res) {
+    if (gen != tiles_gen) return;
+    t->busy = false;
+    if (!ok) return;
+    double span = (double)(now - start);
+    std::vector<std::vector<float>> vals(t->ents.size(), std::vector<float>(GRAPH_PTS, NAN));
+    for (size_t i = 0; i < t->ents.size(); i++) {
+      JsonArrayConst arr = res[t->ents[i]];
+      float last = NAN;
+      int k = 0;
+      for (JsonVariantConst p : arr) {
+        double ts;
+        float v;
+        if (t->stats) {
+          ts = (p["start"] | 0.0) / 1000.0;
+          v = p["mean"].is<float>() ? p["mean"].as<float>() : p["state"].is<float>() ? p["state"].as<float>() : p["sum"] | NAN;
+        } else {
+          ts = p["lu"].is<double>() ? p["lu"].as<double>() : (p["lc"] | 0.0);
+          const char *st = p["s"] | "";
+          v = (*st && (isdigit(st[0]) || st[0] == '-')) ? atof(st) : NAN;
+        }
+        // Stufenkurve: jeder Messpunkt gilt bis zum nächsten
+        int idx = (int)((ts - start) / span * (GRAPH_PTS - 1));
+        idx = constrain(idx, 0, GRAPH_PTS - 1);
+        while (k < idx) vals[i][k++] = last;
+        last = v;
+      }
+      while (k < GRAPH_PTS) vals[i][k++] = last;
+    }
+    graphFill(t, vals);
+  });
+}
+
+// ---------------- Bedingungen (Bedingt-Karte, Sichtbarkeit) ----------------
+static bool condOk(JsonObjectConst c) {
+  String ent = c["entity"] | "";
+  if (!ent.length()) return true;  // Bildschirm-, Benutzer- usw. Bedingungen gelten auf dem Panel immer
+  const Entity *e = ha_get(ent);
+  String st = e ? e->state : "unavailable";
+  auto match = [&](JsonVariantConst v) {
+    if (v.is<JsonArrayConst>()) {
+      for (JsonVariantConst x : v.as<JsonArrayConst>())
+        if (st == x.as<String>()) return true;
+      return false;
+    }
+    return st == v.as<String>();
+  };
+  if (!c["state"].isNull() && !match(c["state"])) return false;
+  if (!c["state_not"].isNull() && match(c["state_not"])) return false;
+  if (!c["above"].isNull() || !c["below"].isNull()) {
+    if (!st.length() || !(isdigit(st[0]) || st[0] == '-')) return false;
+    float v = st.toFloat();
+    if (!c["above"].isNull() && !(v > c["above"].as<float>())) return false;
+    if (!c["below"].isNull() && !(v < c["below"].as<float>())) return false;
+  }
+  return true;
+}
+
+static void watchConditions(lv_obj_t *card, JsonArrayConst conds) {
+  auto doc = std::make_shared<JsonDocument>();
+  doc->set(conds);
+  auto eval = [card, doc](const String &, const Entity &) {
+    bool ok = true;
+    for (JsonObjectConst c : doc->as<JsonArrayConst>()) ok = ok && condOk(c);
+    if (ok) lv_obj_remove_flag(card, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(card, LV_OBJ_FLAG_HIDDEN);
+  };
+  lv_obj_add_flag(card, LV_OBJ_FLAG_HIDDEN);
+  bool any = false;
+  for (JsonObjectConst c : conds) {
+    String ent = c["entity"] | "";
+    if (ent.length()) { ha_watch(ent, eval); any = true; }
+  }
+  if (!any) lv_obj_remove_flag(card, LV_OBJ_FLAG_HIDDEN);
 }
 
 // ---------------- Fabrik ----------------
@@ -789,7 +1045,8 @@ lv_obj_t *tile_create(const TileCtx &c) {
     else if (dom == "cover") typ = "rollo";
     else if (dom == "scene" || dom == "script" || dom == "button" || dom == "input_button") typ = "szene";
     else if (dom == "media_player") typ = "media";
-    else if (dom == "camera") typ = "kamera";
+    else if (dom == "camera" || dom == "image") typ = "kamera";
+    else if (dom == "todo" || dom == "calendar" || dom == "event" || dom == "update" || dom == "zone" || dom == "sun") typ = "sensor";
     else if (dom == "alarm_control_panel") typ = "alarm";
     else if (dom == "weather") typ = "wetter";
     else typ = "schalter";
@@ -807,8 +1064,13 @@ lv_obj_t *tile_create(const TileCtx &c) {
   else if (typ == "wetter") o = tileWeather(c);
   else if (typ == "text") o = tileText(c);
   else if (typ == "szene" || typ == "taste" || typ == "seite") o = tileAction(c);
+  else if (typ == "markdown") o = tileMarkdown(c);
+  else if (typ == "gauge") o = tileGauge(c);
+  else if (typ == "graph") o = tileGraph(c);
+  else if (typ == "bild") o = tileCamera(c);
   if (o) {
-    tiles.back()->type = typ;
+    tiles.back()->type = typ == "bild" ? "kamera" : typ;
+    if (c.def["bedingungen"].is<JsonArrayConst>()) watchConditions(o, c.def["bedingungen"]);
     return o;
   }
   // Unbekannt
@@ -820,6 +1082,7 @@ lv_obj_t *tile_create(const TileCtx &c) {
 
 void tiles_reset() {
   closeDlg();
+  tiles_gen++;
   for (Tile *t : tiles) {
     if (t->pix) heap_caps_free(t->pix);
     delete t;
@@ -834,6 +1097,11 @@ void tiles_loop() {
   if (tick) lastClock = now;
   for (Tile *t : tiles) {
     if (t->type == "uhr" && tick) clockUpdate(t);
+    if (t->type == "graph" && !t->busy && !ui_saver_active() && (now - t->lastFetch > t->interval || !t->lastFetch) && tabActive(t) && ha_ok()) {
+      t->lastFetch = now ? now : 1;
+      graphFetch(t);
+      return;
+    }
     if (t->type == "kamera" && t->img && !ui_saver_active() && (now - t->lastFetch > t->interval || !t->lastFetch) && tabActive(t)) {
       t->lastFetch = now ? now : 1;
       cameraFetch(t);
