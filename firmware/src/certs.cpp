@@ -1,4 +1,4 @@
-// Stammzertifikate für HTTPS (OTA über devsven.de, HA über https/Nabu Casa).
+// Stammzertifikate für HTTPS (OTA über GitHub Pages, HA über https/Nabu Casa).
 // Erzeugt aus dem Mozilla-Zertifikatsspeicher (Debian ca-certificates).
 #include "kw.h"
 const char KW_ROOT_CA[] =

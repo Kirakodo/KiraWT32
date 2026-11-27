@@ -93,7 +93,7 @@ echo kw_kopf();
 		<fieldset>
 			<legend>Funktionen</legend>
 			<div class="form-check form-switch mb-2"><input class="form-check-input" name="popups" type="checkbox" id="kw-popups"><label class="form-check-label" for="kw-popups">Popups aus Home Assistant anzeigen</label></div>
-			<div class="form-check form-switch mb-3"><input class="form-check-input" name="ota_auto" type="checkbox" id="kw-ota"><label class="form-check-label" for="kw-ota">Updates automatisch über devsven.de installieren</label></div>
+			<div class="form-check form-switch mb-3"><input class="form-check-input" name="ota_auto" type="checkbox" id="kw-ota"><label class="form-check-label" for="kw-ota">Updates automatisch installieren (von GitHub)</label></div>
 			<details class="kw-hilfe"><summary>Erweitert</summary>
 				<label class="form-label">Update-Adresse</label><input class="form-control mb-3" name="ota_url">
 				<label class="form-label">Zeitzone (POSIX)</label><input class="form-control mb-3" name="zeitzone">

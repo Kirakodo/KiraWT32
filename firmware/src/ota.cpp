@@ -1,4 +1,4 @@
-// Automatische Updates über devsven.de (manifest.json wie beim Web-Installer, plus "ota"-Feld)
+// Automatische Updates über GitHub Pages (manifest.json wie beim Web-Installer, plus "ota"-Feld)
 #include "kw.h"
 #include <HTTPClient.h>
 #include <HTTPUpdate.h>

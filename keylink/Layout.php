@@ -65,7 +65,7 @@ echo kw_kopf();
 		<tr><td><code>helligkeit</code></td><td><code>wert</code> 5–100 (bis zum nächsten Neustart)</td></tr>
 		<tr><td><code>neu_laden</code></td><td>Layout sofort neu laden</td></tr>
 		<tr><td><code>sperren</code> / <code>wecken</code> / <code>schlafen</code></td><td>PIN-Sperre, Bildschirmschoner aus / an</td></tr>
-		<tr><td><code>update</code> / <code>neustart</code></td><td>Update von devsven.de / Neustart</td></tr>
+		<tr><td><code>update</code> / <code>neustart</code></td><td>Update von GitHub / Neustart</td></tr>
 	</table>
 	<p><strong>Beispiel: Popup, wenn es klingelt</strong></p>
 <pre><code>automation:
