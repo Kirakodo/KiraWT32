@@ -250,6 +250,8 @@ bool ui_locked() { return locked; }
 
 // ---------- Bildschirmschoner ----------
 bool ui_saver_active() { return saverOn; }
+bool ui_display_on() { return !saverOn; }
+uint8_t ui_brightness() { return cfg.bright; }
 
 void ui_sleep() {
   if (saverOn) return;

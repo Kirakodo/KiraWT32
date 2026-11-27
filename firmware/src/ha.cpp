@@ -15,6 +15,9 @@ static uint32_t entSub = 0, evSub = 0;
 static std::map<String, Entity *> store;
 static std::map<String, std::vector<EntityCb>> watches;
 static std::vector<EventCb> cmdCbs;
+static std::map<uint32_t, ResultCb> pending;
+struct EvSub { String type; uint32_t id; std::vector<EventCb> cbs; };
+static std::vector<EvSub> evSubs;
 static bool needResub = false;
 static uint32_t lastConnectTry = 0;
 
@@ -97,6 +100,14 @@ static void onText(uint8_t *payload, size_t len) {
     e["type"] = "subscribe_events";
     e["event_type"] = "kirawt32_befehl";
     sendJson(e);
+    for (auto &es : evSubs) {
+      JsonDocument x;
+      es.id = msgId++;
+      x["id"] = es.id;
+      x["type"] = "subscribe_events";
+      x["event_type"] = es.type;
+      sendJson(x);
+    }
     subscribe();
   } else if (!strcmp(type, "auth_invalid")) {
     authed = false;
@@ -106,7 +117,15 @@ static void onText(uint8_t *payload, size_t len) {
   } else if (!strcmp(type, "event")) {
     uint32_t id = d["id"] | 0;
     JsonObjectConst ev = d["event"];
-    if (id == evSub) {
+    bool handled = false;
+    for (auto &es : evSubs)
+      if (es.id && id == es.id) {
+        JsonObjectConst data = ev["data"];
+        for (auto &cb : es.cbs) cb(data);
+        handled = true;
+      }
+    if (handled) {
+    } else if (id == evSub) {
       JsonObjectConst data = ev["data"];
       for (auto &cb : cmdCbs) cb(data);
     } else if (id == entSub) {
@@ -138,6 +157,14 @@ static void onText(uint8_t *payload, size_t len) {
       }
     }
   } else if (!strcmp(type, "result")) {
+    uint32_t id = d["id"] | 0;
+    auto it = pending.find(id);
+    if (it != pending.end()) {
+      ResultCb cb = it->second;
+      pending.erase(it);
+      cb(d["success"] | false, d["success"] | false ? d["result"] : d["error"]);
+      return;
+    }
     if (!(d["success"] | true)) {
       Serial.printf("HA Fehler: %s\n", (const char *)(d["error"]["message"] | "?"));
     }
@@ -150,6 +177,13 @@ static void wsEvent(WStype_t t, uint8_t *payload, size_t len) {
       if (authed) Serial.println("HA getrennt");
       authed = false;
       entSub = evSub = 0;
+      for (auto &es : evSubs) es.id = 0;
+      for (auto &p : pending) {
+        JsonDocument e;
+        e["message"] = "Verbindung getrennt";
+        p.second(false, e.as<JsonVariantConst>());
+      }
+      pending.clear();
       break;
     case WStype_CONNECTED:
       break;
@@ -207,6 +241,35 @@ void ha_clear_watches() {
 void ha_resubscribe() { needResub = true; }
 
 void ha_on_command(EventCb cb) { cmdCbs.push_back(cb); }
+
+void ha_on_event(const char *eventType, EventCb cb) {
+  for (auto &es : evSubs)
+    if (es.type == eventType) { es.cbs.push_back(cb); return; }
+  evSubs.push_back({eventType, 0, {cb}});
+}
+
+void ha_request(JsonDocument &cmd, ResultCb cb) {
+  if (!authed) {
+    JsonDocument e;
+    e["message"] = "Nicht mit Home Assistant verbunden";
+    cb(false, e.as<JsonVariantConst>());
+    return;
+  }
+  uint32_t id = msgId++;
+  cmd["id"] = id;
+  pending[id] = cb;
+  sendJson(cmd);
+}
+
+void ha_fire(const char *eventType, JsonObjectConst data) {
+  if (!authed) return;
+  JsonDocument d;
+  d["id"] = msgId++;
+  d["type"] = "fire_event";
+  d["event_type"] = eventType;
+  d["event_data"] = data;
+  sendJson(d);
+}
 
 void ha_call(const String &domain, const String &service, const String &entity, JsonObjectConst data) {
   if (!authed) return;

@@ -13,6 +13,8 @@ static String pin;
 static uint32_t lockAfter = 0, homeAfter = 0;
 static bool wentHome = false;
 static std::vector<String> titles;
+static bool requesting = false;
+static bool eventsHooked = false;
 
 static uint32_t fnv(const String &s) {
   uint32_t h = 2166136261u;
@@ -38,9 +40,12 @@ void layout_set_page(int idx) {
   ui_set_title(titles[idx]);
 }
 
+int ui_current_page() { return tv ? (int)lv_tabview_get_tab_active(tv) : 0; }
+
 static void onTab(lv_event_t *e) {
   uint32_t i = lv_tabview_get_tab_active(tv);
   if (i < titles.size()) ui_set_title(titles[i]);
+  mqtt_publish_state();
 }
 
 void layout_rebuild() {
@@ -53,12 +58,13 @@ void layout_rebuild() {
   titles.clear();
 
   JsonObjectConst L = doc.as<JsonObjectConst>();
-  pin = L["sperre"]["pin"].is<int>() ? String(L["sperre"]["pin"].as<int>()) : String(L["sperre"]["pin"] | "");
-  lockAfter = L["sperre"]["nach_sekunden"] | 0;
-  homeAfter = L["startseite_nach"] | 0;
+  // Einstellungen aus dem Konfigurator; eine Layout-Datei darf sie überschreiben
+  pin = L["sperre"]["pin"].is<int>() ? String(L["sperre"]["pin"].as<int>()) : String(L["sperre"]["pin"] | cfg.pin.c_str());
+  lockAfter = L["sperre"]["nach_sekunden"] | (int)cfg.lockSec;
+  homeAfter = L["startseite_nach"] | (int)cfg.homeSec;
 
   int W = lv_obj_get_width(root);
-  String nav = L["navigation"] | "tabs";
+  String nav = L["navigation"] | cfg.nav.c_str();
   bool tabs = nav != "wischen";
 
   tv = lv_tabview_create(root);
@@ -74,7 +80,7 @@ void layout_rebuild() {
   if (!tabs) lv_obj_add_flag(bar, LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_event_cb(tv, onTab, LV_EVENT_VALUE_CHANGED, nullptr);
 
-  int defCols = W >= 440 ? 3 : 2;
+  int defCols = cfg.cols ? cfg.cols : (W >= 440 ? 3 : 2);
   JsonArrayConst pages = L["seiten"];
   for (JsonObjectConst P : pages) {
     String title = P["titel"] | "Seite";
@@ -107,7 +113,60 @@ void layout_rebuild() {
   ha_resubscribe();
 }
 
+static void apply(const String &newErr, uint32_t h) {
+  if (newErr.length()) {
+    err = newErr;
+    if (loaded) {  // altes Layout bleibt stehen, Fehler nur im Protokoll
+      Serial.println("Layout: " + newErr);
+      err = "";
+    }
+    return;
+  }
+  if (loaded && h == lastHash) return;
+  lastHash = h;
+  err = "";
+  loaded = true;
+  layout_rebuild();
+}
+
+static String dashboardPath() {
+  return cfg.dashboard.length() ? cfg.dashboard : cfg.panel;
+}
+
+static void loadDashboard() {
+  if (!ha_ok() || requesting) return;
+  requesting = true;
+  JsonDocument cmd;
+  cmd["type"] = "lovelace/config";
+  String dp = dashboardPath();
+  if (dp == "lovelace") cmd["url_path"] = nullptr;
+  else cmd["url_path"] = dp;
+  ha_request(cmd, [dp](bool ok, JsonVariantConst res) {
+    requesting = false;
+    if (!ok) {
+      String code = res["code"] | "";
+      String msg = res["message"] | "";
+      if (code == "config_not_found" || msg.indexOf("not found") >= 0 || msg.indexOf("Unknown") >= 0)
+        apply("Dashboard „" + dp + "“ nicht gefunden.\nBitte in HA ein Dashboard mit der Adresse /" + dp + " anlegen\n(Einstellungen → Dashboards).", 0);
+      else
+        apply("Dashboard konnte nicht geladen werden:\n" + msg, 0);
+      return;
+    }
+    String raw;
+    serializeJson(res, raw);
+    uint32_t h = fnv(raw);
+    if (loaded && h == lastHash) return;
+    String e;
+    JsonDocument tmp(SpiRamAllocator::instance());
+    if (!lovelace_convert(res, tmp, e)) { apply(e, 0); return; }
+    doc = tmp;
+    Serial.printf("Dashboard /%s geladen (%u Bytes)\n", dp.c_str(), raw.length());
+    apply("", h);
+  });
+}
+
 static void load() {
+  if (cfg.source != "datei") { loadDashboard(); return; }
   String body;
   int status = 0;
   String path = layoutPath();
@@ -143,12 +202,28 @@ void layout_reload(bool force) {
   reloadReq = true;
 }
 
-void layout_init() {}
+void layout_init() {
+  // Änderungen am Dashboard in HA -> sofort neu laden
+  ha_on_event("lovelace_updated", [](JsonObjectConst d) {
+    if (cfg.source == "datei") return;
+    String up = d["url_path"].isNull() ? String("lovelace") : String(d["url_path"] | "");
+    if (up == dashboardPath()) layout_reload(false);
+  });
+}
 
 void layout_loop() {
   if (!net_ok() || !cfg.haUrl.length()) return;
   uint32_t now = millis();
-  if (reloadReq || now - lastPoll > 30000) {
+  // Dashboard: nach jeder (Neu-)Verbindung einmal laden, danach nur bei lovelace_updated
+  static bool wasOk = false;
+  if (cfg.source != "datei") {
+    if (ha_ok() && !wasOk) reloadReq = true;
+    wasOk = ha_ok();
+    if (reloadReq && ha_ok()) {
+      reloadReq = false;
+      load();
+    }
+  } else if (reloadReq || now - lastPoll > 30000) {
     reloadReq = false;
     lastPoll = now;
     load();

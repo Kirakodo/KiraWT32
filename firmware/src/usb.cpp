@@ -23,6 +23,8 @@ static void info() {
   d["layout"] = layout_loaded();
   d["layout_fehler"] = layout_error();
   d["ota"] = ota_status();
+  d["mqtt"] = mqtt_ok();
+  gpio_allowed(d["gpio_pins"].to<JsonArray>());
   d["psram_frei"] = ESP.getFreePsram();
   d["ram_frei"] = ESP.getFreeHeap();
   settings_to_json(d["cfg"].to<JsonObject>());
@@ -43,7 +45,10 @@ static void handle(const String &l) {
     out["neustart"] = restart;
     reply(out);
     if (restart) restartAt = millis() + 800;
-    else ui_theme_refresh();
+    else {
+      ui_theme_refresh();
+      layout_reload(true);
+    }
   } else if (cmd == "scan") {
     out["typ"] = "scan";
     net_scan(out["netze"].to<JsonArray>());

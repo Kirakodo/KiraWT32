@@ -79,9 +79,22 @@ struct Settings {
   uint8_t saverBright = 10;
   bool popups = true;
   bool otaAuto = true;
-  String otaUrl = "https://kirakodo.github.io/KiraWT32/firmware/manifest.json";
+  String otaUrl = "https://api.github.com/repos/Kirakodo/KiraWT32/releases/latest";
   String tz = "CET-1CEST,M3.5.0,M10.5.0/3";
   String layoutPath = "/local/kirawt32/{panel}.json";
+  // Oberfläche
+  String source = "dashboard";  // dashboard | datei
+  String dashboard = "";        // url_path des HA-Dashboards; leer = wie Panelname, "lovelace" = Standard-Dashboard
+  String nav = "tabs";          // tabs | wischen
+  uint8_t cols = 0;             // 0 = automatisch
+  String pin = "";              // PIN-Sperre, leer = aus
+  uint16_t lockSec = 0, homeSec = 0;
+  // MQTT (Geräte-Entitäten in HA)
+  bool mqttOn = false;
+  String mqttHost, mqttUser, mqttPass;
+  uint16_t mqttPort = 1883;
+  // GPIO-Erweiterungen (JSON-Array)
+  String gpio = "[]";
 };
 extern Settings cfg;
 void settings_load();
@@ -164,6 +177,37 @@ int layout_page_count();
 void layout_set_page(int idx);
 const String &layout_pin();
 uint32_t layout_lock_after_s();
+
+// ---------------- Dashboard (Lovelace) ----------------
+bool lovelace_convert(JsonVariantConst cfg, JsonDocument &out, String &err);
+
+// ---------------- GPIO / MQTT ----------------
+struct GpioPin {
+  uint8_t pin;
+  String mode;  // eingang | ausgang | analog | pwm
+  String name;
+  bool invert = false, pullup = true;
+  int value = 0;      // aktueller Wert (0/1, mV oder 0..100 %)
+  int lastRaw = -1;
+  uint32_t changedAt = 0, lastRead = 0;
+};
+extern std::vector<GpioPin> gpios;
+void gpio_init();
+void gpio_loop();
+bool gpio_set(int pin, int value);   // ausgang (0/1) oder pwm (0..100)
+void gpio_allowed(JsonArray out);
+void mqtt_init();
+void mqtt_loop();
+bool mqtt_ok();
+void mqtt_publish_gpio(const GpioPin &g);
+void mqtt_publish_state();
+void ha_fire(const char *eventType, JsonObjectConst data);
+using ResultCb = std::function<void(bool ok, JsonVariantConst result)>;
+void ha_request(JsonDocument &cmd, ResultCb cb);
+void ha_on_event(const char *eventType, EventCb cb);
+int ui_current_page();
+uint8_t ui_brightness();
+bool ui_display_on();
 
 // ---------------- Kacheln ----------------
 struct TileCtx {

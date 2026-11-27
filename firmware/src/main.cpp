@@ -22,6 +22,8 @@ static void onCommand(JsonObjectConst d) {
     ui_sleep();
   } else if (a == "update") {
     ota_check_now(true);
+  } else if (a == "ausgang" || a == "pwm") {
+    gpio_set(d["pin"] | -1, d["wert"] | 0);
   } else if (a == "neustart") {
     ESP.restart();
   }
@@ -39,6 +41,8 @@ void setup() {
   ha_on_command(onCommand);
   layout_init();
   ota_init();
+  gpio_init();
+  mqtt_init();
   usb_init();
   lv_timer_handler();
 }
@@ -51,6 +55,8 @@ void loop() {
   tiles_loop();
   ui_loop();
   ota_loop();
+  gpio_loop();
+  mqtt_loop();
   board_loop();
   delay(2);
 }

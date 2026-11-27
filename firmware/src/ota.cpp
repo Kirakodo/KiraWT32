@@ -1,4 +1,6 @@
-// Automatische Updates über GitHub Pages (manifest.json wie beim Web-Installer, plus "ota"-Feld)
+// Automatische Updates direkt aus dem neuesten GitHub-Release
+// (api.github.com/repos/<owner>/<repo>/releases/latest, Datei kirawt32-ota.bin).
+// Alternativ geht auch eine manifest.json mit "version" und "ota".
 #include "kw.h"
 #include <HTTPClient.h>
 #include <HTTPUpdate.h>
@@ -29,21 +31,37 @@ static void check(bool install) {
   WiFiClient &cl = ssl ? (WiFiClient &)sec : plain;
   HTTPClient http;
   http.setTimeout(10000);
-  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
+  http.setUserAgent("KiraWT32/" + String(kw_version()));
   if (!http.begin(cl, cfg.otaUrl)) { status = "URL ungültig"; return; }
+  http.addHeader("Accept", "application/vnd.github+json");
   int code = http.GET();
   if (code != 200) {
-    status = "Manifest nicht erreichbar (" + String(code) + ")";
+    status = "Update-Quelle nicht erreichbar (" + String(code) + ")";
     http.end();
     return;
   }
+  JsonDocument filter;
+  filter["tag_name"] = true;
+  filter["version"] = true;
+  filter["ota"] = true;
+  filter["assets"][0]["name"] = true;
+  filter["assets"][0]["browser_download_url"] = true;
   JsonDocument m;
-  DeserializationError e = deserializeJson(m, http.getString());
+  DeserializationError e = deserializeJson(m, http.getString(), DeserializationOption::Filter(filter));
   http.end();
-  if (e) { status = "Manifest fehlerhaft"; return; }
-  String ver = m["version"] | "";
-  String bin = m["ota"] | "";
-  if (!ver.length() || !bin.length()) { status = "Manifest ohne version/ota"; return; }
+  if (e) { status = "Antwort fehlerhaft"; return; }
+  String ver, bin;
+  if (m["tag_name"].is<const char *>()) {  // GitHub-Release
+    ver = m["tag_name"].as<const char *>();
+    if (ver.startsWith("v")) ver.remove(0, 1);
+    for (JsonObjectConst a : m["assets"].as<JsonArrayConst>())
+      if (String(a["name"] | "") == "kirawt32-ota.bin") bin = a["browser_download_url"] | "";
+  } else {  // manifest.json
+    ver = m["version"] | "";
+    bin = m["ota"] | "";
+  }
+  if (!ver.length() || !bin.length()) { status = "Kein Update im Release gefunden"; return; }
   if (cmpVer(ver, kw_version()) <= 0) { status = "aktuell (" + String(kw_version()) + ")"; return; }
   status = "Update verfügbar: " + ver;
   if (!install) return;
@@ -54,7 +72,7 @@ static void check(bool install) {
   delay(50);
   lv_timer_handler();
   httpUpdate.rebootOnUpdate(true);
-  httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  httpUpdate.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
   t_httpUpdate_return r = httpUpdate.update(cl, url);
   if (r == HTTP_UPDATE_FAILED) {
     status = "Update fehlgeschlagen: " + httpUpdate.getLastErrorString();

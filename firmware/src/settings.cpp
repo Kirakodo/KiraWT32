@@ -14,7 +14,7 @@ const char *kw_version() {
 String settings_default_panel() {
   uint64_t mac = ESP.getEfuseMac();
   char buf[24];
-  snprintf(buf, sizeof(buf), "wt32-%02x%02x", (uint8_t)(mac >> 32), (uint8_t)(mac >> 40));
+  snprintf(buf, sizeof(buf), "kirawt32-%02x%02x", (uint8_t)(mac >> 32), (uint8_t)(mac >> 40));
   return String(buf);
 }
 
@@ -43,6 +43,48 @@ bool settings_apply_json(JsonObjectConst in) {
   str("ota_url", cfg.otaUrl, false, false);
   str("zeitzone", cfg.tz);
   str("layout_pfad", cfg.layoutPath);
+  str("layout_quelle", cfg.source);
+  str("navigation", cfg.nav, false, false);
+  str("pin", cfg.pin, false, false);
+  str("mqtt_host", cfg.mqttHost);
+  str("mqtt_benutzer", cfg.mqttUser);
+  str("mqtt_passwort", cfg.mqttPass, true);
+  if (in["dashboard"].is<const char *>()) {
+    // Erlaubt: "dashboard-wt32", "/dashboard-wt32/0" oder kompletter Link
+    String d = in["dashboard"].as<const char *>();
+    d.trim();
+    int sch = d.indexOf("://");
+    if (sch >= 0) {
+      d = d.substring(sch + 3);
+      int sl = d.indexOf('/');
+      d = sl >= 0 ? d.substring(sl) : String("");
+    }
+    while (d.startsWith("/")) d.remove(0, 1);
+    int sl = d.indexOf('/');
+    if (sl >= 0) d = d.substring(0, sl);
+    int qm = d.indexOf('?');
+    if (qm >= 0) d = d.substring(0, qm);
+    if (d != cfg.dashboard) cfg.dashboard = d;
+  }
+  if (in["spalten"].is<int>()) cfg.cols = clampU8(in["spalten"].as<int>(), 0, 6);
+  if (in["sperre_sekunden"].is<int>()) cfg.lockSec = (uint16_t)constrain(in["sperre_sekunden"].as<int>(), 0, 7200);
+  if (in["startseite_nach"].is<int>()) cfg.homeSec = (uint16_t)constrain(in["startseite_nach"].as<int>(), 0, 7200);
+  if (in["mqtt_aktiv"].is<bool>()) {
+    bool v = in["mqtt_aktiv"].as<bool>();
+    if (v != cfg.mqttOn) { cfg.mqttOn = v; restart = true; }
+  }
+  if (in["mqtt_port"].is<int>()) {
+    uint16_t v = (uint16_t)constrain(in["mqtt_port"].as<int>(), 1, 65535);
+    if (v != cfg.mqttPort) { cfg.mqttPort = v; restart = true; }
+  }
+  if (in["gpio"].is<JsonArrayConst>()) {
+    String g;
+    serializeJson(in["gpio"], g);
+    if (g != cfg.gpio) { cfg.gpio = g; restart = true; }
+  } else if (in["gpio"].is<const char *>()) {
+    String g = in["gpio"].as<const char *>();
+    if (g.length() && g != cfg.gpio) { cfg.gpio = g; restart = true; }
+  }
   if (in["ausrichtung"].is<int>()) {
     uint8_t r = clampU8(in["ausrichtung"].as<int>(), 0, 3);
     if (r != cfg.rotation) { cfg.rotation = r; restart = true; }
@@ -63,6 +105,8 @@ bool settings_apply_json(JsonObjectConst in) {
     if (isalnum(c) || c == '-' || c == '_') p += c;
   }
   cfg.panel = p.length() ? p : settings_default_panel();
+  if (cfg.source != "datei") cfg.source = "dashboard";
+  if (cfg.nav != "wischen") cfg.nav = "tabs";
   if (cfg.theme != "hell" && cfg.theme != "dunkel") cfg.theme = "auto";
   if (cfg.saverMode != "aus" && cfg.saverMode != "dunkel" && cfg.saverMode != "schwarz") cfg.saverMode = "uhr";
   if (!validHHMM(cfg.nightFrom)) cfg.nightFrom = "22:00";
@@ -90,12 +134,30 @@ static void toJson(JsonObject o, bool secrets) {
   o["ota_url"] = cfg.otaUrl;
   o["zeitzone"] = cfg.tz;
   o["layout_pfad"] = cfg.layoutPath;
+  o["layout_quelle"] = cfg.source;
+  o["dashboard"] = cfg.dashboard;
+  o["navigation"] = cfg.nav;
+  o["spalten"] = cfg.cols;
+  o["pin"] = cfg.pin;
+  o["sperre_sekunden"] = cfg.lockSec;
+  o["startseite_nach"] = cfg.homeSec;
+  o["mqtt_aktiv"] = cfg.mqttOn;
+  o["mqtt_host"] = cfg.mqttHost;
+  o["mqtt_port"] = cfg.mqttPort;
+  o["mqtt_benutzer"] = cfg.mqttUser;
+  {
+    JsonDocument g;
+    if (!deserializeJson(g, cfg.gpio)) o["gpio"] = g.as<JsonArrayConst>();
+    else o["gpio"].to<JsonArray>();
+  }
   if (secrets) {
+    o["mqtt_passwort"] = cfg.mqttPass;
     o["wlan_passwort"] = cfg.pass;
     o["ha_token"] = cfg.haToken;
   } else {
     o["wlan_passwort_gesetzt"] = cfg.pass.length() > 0;
     o["ha_token_gesetzt"] = cfg.haToken.length() > 0;
+    o["mqtt_passwort_gesetzt"] = cfg.mqttPass.length() > 0;
   }
 }
 

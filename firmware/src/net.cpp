@@ -8,8 +8,8 @@ static bool started = false;
 
 void net_init() {
   WiFi.persistent(false);
+  WiFi.setHostname(cfg.panel.c_str());  // Name im Router = Panelname (vor mode() setzen)
   WiFi.mode(WIFI_STA);
-  WiFi.setHostname(cfg.panel.c_str());
   WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);
   configTzTime(cfg.tz.c_str(), "pool.ntp.org", "time.cloudflare.com");
