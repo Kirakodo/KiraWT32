@@ -25,6 +25,11 @@ static void info() {
   d["ota"] = ota_status();
   d["mqtt"] = mqtt_ok();
   gpio_allowed(d["gpio_pins"].to<JsonArray>());
+#ifdef KW_VARIANTE
+  d["variante"] = KW_VARIANTE;
+#endif
+  d["flash_mb"] = ESP.getFlashChipSize() / (1024 * 1024);
+  d["psram_mb"] = ESP.getPsramSize() / (1024 * 1024);
   d["psram_frei"] = ESP.getFreePsram();
   d["ram_frei"] = ESP.getFreeHeap();
   settings_to_json(d["cfg"].to<JsonObject>());

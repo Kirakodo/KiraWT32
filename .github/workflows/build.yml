@@ -57,7 +57,7 @@ jobs:
 
       - name: Firmware kompilieren
         working-directory: firmware
-        run: pio run -e wt32-sc01
+        run: pio run -e wt32-sc01 -e wt32-sc01-16mb
 
       - name: Firmware-Dateien zusammenstellen
         run: tools/package.sh "$KW_VERSION"

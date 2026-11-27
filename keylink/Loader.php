@@ -15,20 +15,33 @@ echo kw_kopf();
 
 	<ol>
 		<li>Panel per USB-Kabel mit dem Computer verbinden.</li>
-		<li>Auf <em>Installieren</em> klicken und den Anschluss wählen (meist „CP210x“ oder „USB Serial“).</li>
-		<li>Warten, bis „Fertig“ erscheint. Danach unten bei <em>Panel einrichten</em> weitermachen.</li>
+		<li><em>Gerät prüfen</em> klicken und den Anschluss wählen (meist „CP210x“ oder „USB Serial“). Chip und Flash werden erkannt, die passende Firmware wird ausgewählt.</li>
+		<li><em>Installieren</em> klicken und warten, bis „Fertig“ erscheint. Danach bei <em>Panel einrichten</em> weitermachen.</li>
 	</ol>
 
-	<div class="form-check form-switch">
-		<input class="form-check-input" type="checkbox" id="kw-loeschen" data-kw="loeschen">
-		<label class="form-check-label" for="kw-loeschen">Einstellungen löschen (Neuinstallation)</label>
-	</div>
-	<div class="form-check form-switch mb-3">
-		<input class="form-check-input" type="checkbox" id="kw-konsole" data-kw="konsole-an">
-		<label class="form-check-label" for="kw-konsole">Konsole anzeigen</label>
-	</div>
+	<button type="button" class="btn btn-primary mb-3" data-kw="pruefen"><i class="fas fa-search"></i> Gerät prüfen</button>
 
-	<button type="button" class="btn btn-primary" data-kw="installieren"><i class="fas fa-download"></i> Installieren / Aktualisieren</button>
+	<div data-kw="geprueft" hidden>
+		<div class="row g-2 mb-3" data-kw="scan"></div>
+		<div class="row g-2 align-items-end mb-2">
+			<div class="col-sm-6 col-lg-4">
+				<label class="form-label" for="kw-variante">Firmware-Variante</label>
+				<select class="form-select" id="kw-variante" data-kw="variante"></select>
+			</div>
+		</div>
+		<div class="form-check form-switch">
+			<input class="form-check-input" type="checkbox" id="kw-loeschen" data-kw="loeschen">
+			<label class="form-check-label" for="kw-loeschen">Einstellungen löschen (Neuinstallation)</label>
+		</div>
+		<div class="form-check form-switch mb-3">
+			<input class="form-check-input" type="checkbox" id="kw-konsole" data-kw="konsole-an">
+			<label class="form-check-label" for="kw-konsole">Konsole anzeigen</label>
+		</div>
+		<div class="d-flex flex-wrap gap-2">
+			<button type="button" class="btn btn-success" data-kw="installieren"><i class="fas fa-download"></i> Installieren</button>
+			<button type="button" class="btn btn-outline-secondary" data-kw="abbrechen">Abbrechen</button>
+		</div>
+	</div>
 
 	<div class="mt-3" data-kw="fortschritt" hidden>
 		<div class="progress mb-2"><div class="progress-bar" role="progressbar" style="width:0%" data-kw="balken"></div></div>

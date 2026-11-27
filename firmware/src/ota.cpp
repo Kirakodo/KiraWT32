@@ -13,6 +13,15 @@ static String status = "noch nicht geprüft";
 
 String ota_status() { return status; }
 
+#ifndef KW_VARIANTE
+#define KW_VARIANTE "4mb"
+#endif
+// Update-Datei passend zur Variante (4 MB: kirawt32-ota.bin, sonst kirawt32-<variante>-ota.bin)
+static String otaAsset() {
+  String v = KW_VARIANTE;
+  return v == "4mb" ? String("kirawt32-ota.bin") : "kirawt32-" + v + "-ota.bin";
+}
+
 static int cmpVer(const String &a, const String &b) {
   int x[3] = {0}, y[3] = {0};
   sscanf(a.c_str(), "%d.%d.%d", &x[0], &x[1], &x[2]);
@@ -58,7 +67,7 @@ static void check(bool install) {
     ver = m["tag_name"].as<const char *>();
     if (ver.startsWith("v")) ver.remove(0, 1);
     for (JsonObjectConst a : m["assets"].as<JsonArrayConst>())
-      if (String(a["name"] | "") == "kirawt32-ota.bin") bin = a["browser_download_url"] | "";
+      if (String(a["name"] | "") == otaAsset()) bin = a["browser_download_url"] | "";
   } else {  // manifest.json
     ver = m["version"] | "";
     bin = m["ota"] | "";

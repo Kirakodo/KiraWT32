@@ -73,8 +73,8 @@
 	let konfigTrennen = async () => {};
 	const lbox = document.getElementById('kw-loader');
 	if (lbox) {
-		const knopf = q('installieren', lbox), konsole = q('konsole', lbox), konsoleAn = q('konsole-an', lbox);
-		const fort = q('fortschritt', lbox), balken = q('balken', lbox), schritt = q('schritt', lbox);
+		const el = (n) => q(n, lbox) || document.createElement('div');  // fehlende Elemente (ältere Loader.php) stören nicht
+		const konsole = el('konsole'), konsoleAn = el('konsole-an'), fort = el('fortschritt'), balken = el('balken'), schritt = el('schritt');
 		const ausgabe = (t) => { konsole.textContent += t; konsole.scrollTop = konsole.scrollHeight; };
 		konsoleAn.onchange = () => (konsole.hidden = !konsoleAn.checked);
 		const zeige = (text, proz, art = '') => {
@@ -84,31 +84,80 @@
 			if (proz != null) { balken.style.width = proz + '%'; balken.textContent = Math.round(proz) + ' %'; }
 			balken.className = 'progress-bar' + (art === 'ok' ? ' bg-success' : art === 'fehler' ? ' bg-danger' : '');
 		};
-		knopf.onclick = async () => {
+		const HERSTELLER = { 0xc8: 'GigaDevice', 0xef: 'Winbond', 0x20: 'XMC', 0x68: 'Boya', 0x5e: 'Zbit', 0x0b: 'XTX', 0x1c: 'EON', 0x9d: 'ISSI', 0xc2: 'Macronix' };
+		let port = null, transport = null, loader = null, m = null, flashMb = 0, empfohlen = null;
+
+		const varianten = () => m.varianten || [{ id: '4mb', name: '4 MB Flash', flash_mb: 4, teile: m.teile, komplett: m.komplett }];
+		async function schliessen() {
+			try { if (transport) await transport.disconnect(); else if (port && port.readable) await port.close(); } catch {}
+			port = transport = loader = null;
+			el('geprueft').hidden = true;
+			el('pruefen').disabled = false;
+		}
+		const fehler = (e) => {
+			if (e && e.name === 'NotFoundError') zeige('Kein Anschluss gewählt.', null, 'fehler');
+			else { zeige('Fehler: ' + (e && e.message ? e.message : e), null, 'fehler'); ausgabe('\n' + (e && e.stack ? e.stack : e) + '\n'); }
+		};
+
+		// Schritt 1: Gerät prüfen (Chip, Flash, MAC) und passende Variante wählen
+		const pruefen = async () => {
 			if (!('serial' in navigator)) { zeige('Dieser Browser kann nicht auf USB zugreifen (Chrome oder Edge verwenden).', null, 'fehler'); return; }
-			let port, transport, loader;
-			knopf.disabled = true;
+			el('pruefen').disabled = true;
 			konsole.textContent = '';
 			try {
+				await schliessen();
+				el('pruefen').disabled = true;
 				await konfigTrennen();
 				port = await navigator.serial.requestPort();
-				zeige('Lade Firmware-Informationen …', 0);
-				const [{ ESPLoader, Transport }, m] = await Promise.all([import(BASIS + 'esptool/esptool.js'), manifest()]);
-				const loeschen = q('loeschen', lbox).checked;
-				const teile = loeschen ? [m.komplett] : m.teile;
-				zeige('Lade Firmware ' + m.version + ' …', 0);
+				zeige('Prüfe das Gerät …', 0);
+				const [{ ESPLoader, Transport }, man] = await Promise.all([import(BASIS + 'esptool/esptool.js'), manifest()]);
+				m = man;
+				const terminal = { clean: () => {}, writeLine: (t) => ausgabe(t + '\n'), write: (t) => ausgabe(t) };
+				transport = new Transport(port, false);
+				loader = new ESPLoader({ transport, baudrate: 460800, romBaudrate: 115200, terminal, debugLogging: false });
+				const chip = await loader.main();
+				if (!/^ESP32(?!-?[SCHP]\d)/i.test(chip)) throw new Error('Unerwarteter Chip: ' + chip + ' (erwartet: ESP32 wie im WT32-SC01)');
+				const merkmale = await loader.chip.getChipFeatures(loader);
+				const quarz = await loader.chip.getCrystalFreq(loader);
+				const mac = await loader.chip.readMac(loader);
+				const id = await loader.readFlashId();
+				const groesse = await loader.detectFlashSize();
+				flashMb = groesse ? parseInt(groesse, 10) / (/KB/i.test(groesse) ? 1024 : 1) : 0;
+				const herst = HERSTELLER[id & 0xff] || ('ID 0x' + (id & 0xff).toString(16));
+				const karte = (k, v) => `<div class="col-6 col-md-4"><div class="border rounded p-2 small h-100"><span class="text-muted">${k}</span><br><strong class="text-break">${esc(v)}</strong></div></div>`;
+				el('scan').innerHTML = [
+					['Chip', chip], ['Merkmale', merkmale.join(', ')], ['Flash', (groesse || 'unbekannt') + ' (' + herst + ')'],
+					['Quarz', quarz + ' MHz'], ['MAC', mac], ['PSRAM', 'erkennt die Firmware selbst']
+				].map(([k, v]) => karte(k, v)).join('');
+				// größte Variante, die in den Flash passt
+				const passend = varianten().filter((v) => !flashMb || v.flash_mb <= flashMb).sort((x, y) => y.flash_mb - x.flash_mb);
+				const sel = el('variante');
+				sel.innerHTML = varianten().map((v) => `<option value="${v.id}"${flashMb && v.flash_mb > flashMb ? ' disabled' : ''}>${esc(v.name)}${passend[0] && passend[0].id === v.id ? ' (empfohlen)' : ''}</option>`).join('');
+				empfohlen = passend[0] ? passend[0].id : null;
+				if (empfohlen) sel.value = empfohlen;
+				el('geprueft').hidden = false;
+				el('pruefen').disabled = false;
+				zeige('Gerät erkannt. Firmware ' + m.version + ', Variante „' + (passend[0] ? passend[0].name : '?') + '“ ausgewählt.', 0);
+			} catch (e) { fehler(e); await schliessen(); }
+		};
+
+		el('abbrechen').onclick = async () => { await schliessen(); fort.hidden = true; };
+
+		// Schritt 2: installieren (Verbindung aus Schritt 1 bleibt offen)
+		const installieren = async () => {
+			if (!loader) return;
+			const knopf = el('installieren');
+			knopf.disabled = el('abbrechen').disabled = true;
+			try {
+				const v = varianten().find((x) => x.id === (el('variante').value || empfohlen)) || varianten()[0];
+				const loeschen = el('loeschen').checked;
+				const teile = loeschen ? [v.komplett] : v.teile;
+				zeige('Lade Firmware ' + m.version + ' (' + v.name + ') …', 0);
 				const dateien = await Promise.all(teile.map(async (t) => {
 					const r = await fetch(FW + t.datei, { cache: 'no-store' });
 					if (!r.ok) throw new Error('Datei ' + t.datei + ' nicht gefunden (' + r.status + ')');
 					return { data: new Uint8Array(await r.arrayBuffer()), address: t.adresse };
 				}));
-				const terminal = { clean: () => {}, writeLine: (t) => ausgabe(t + '\n'), write: (t) => ausgabe(t) };
-				transport = new Transport(port, false);
-				loader = new ESPLoader({ transport, baudrate: 460800, romBaudrate: 115200, terminal, debugLogging: false });
-				zeige('Verbinde mit dem Panel …', 0);
-				const chip = await loader.main();
-				ausgabe('Chip: ' + chip + '\n');
-				if (!/^ESP32(?!-?[SCHP]\d)/i.test(chip)) throw new Error('Unerwarteter Chip: ' + chip + ' (erwartet: ESP32)');
 				const gesamt = dateien.reduce((s, d) => s + d.data.length, 0);
 				const fertig = new Array(dateien.length).fill(0);
 				zeige(loeschen ? 'Lösche Speicher und installiere …' : 'Installiere …', 0);
@@ -121,15 +170,17 @@
 					}
 				});
 				await loader.after('hard_reset');
-				zeige('Fertig ✓ Version ' + m.version + ' ist installiert. Das Panel startet neu. Weiter bei „Panel einrichten“.', 100, 'ok');
-			} catch (e) {
-				if (e && e.name === 'NotFoundError') zeige('Kein Anschluss gewählt.', null, 'fehler');
-				else { zeige('Fehler: ' + (e && e.message ? e.message : e), null, 'fehler'); ausgabe('\n' + (e && e.stack ? e.stack : e) + '\n'); }
-			} finally {
-				try { if (transport) await transport.disconnect(); else if (port && port.readable) await port.close(); } catch {}
-				knopf.disabled = false;
-			}
+				zeige('Fertig ✓ Version ' + m.version + ' (' + v.name + ') ist installiert. Das Panel startet neu. Weiter bei „Panel einrichten“.', 100, 'ok');
+			} catch (e) { fehler(e); }
+			knopf.disabled = el('abbrechen').disabled = false;
+			await schliessen();
 		};
+		if (q('pruefen', lbox)) {
+			el('pruefen').onclick = pruefen;
+			el('installieren').onclick = installieren;
+		} else {  // ältere Loader.php ohne „Gerät prüfen“: beides nacheinander
+			el('installieren').onclick = async () => { await pruefen(); if (loader) await installieren(); };
+		}
 	}
 
 	// ---------------- Konfigurator ----------------
@@ -267,7 +318,8 @@
 		g.innerHTML = [
 			['Firmware', d.fw], ['WLAN', ja(d.wlan) + (d.ip ? ' (' + d.ip + ')' : '')], ['Home Assistant', ja(d.ha)],
 			['Dashboard', d.layout ? '✓ geladen' : (d.layout_fehler || '–')], ['Update', d.ota],
-			['MQTT', d.cfg && d.cfg.mqtt_aktiv ? ja(d.mqtt) : 'aus'], ['MAC', d.mac]
+			['MQTT', d.cfg && d.cfg.mqtt_aktiv ? ja(d.mqtt) : 'aus'], ['MAC', d.mac],
+			['Speicher', (d.flash_mb ? d.flash_mb + ' MB Flash' : '–') + (d.psram_mb != null ? ', ' + d.psram_mb + ' MB PSRAM' : '') + (d.variante ? ' (Variante ' + d.variante + ')' : '')]
 		].map(([k, v]) => `<div class="col-6 col-md-4 col-xl-3"><div class="border rounded p-2 small h-100"><span class="text-muted">${k}</span><br><strong class="text-break">${esc(v ?? '–')}</strong></div></div>`).join('');
 		const c = d.cfg || {};
 		for (const el of form.elements) {
