@@ -74,7 +74,7 @@ jobs:
         run: |
           mkdir -p dist/pages/firmware
           if gh release view >/dev/null 2>&1; then
-            gh release download --dir dist/pages/firmware --clobber
+            gh release download --pattern '*' --dir dist/pages/firmware --clobber
           else
             cp dist/release/* dist/pages/firmware/
           fi
