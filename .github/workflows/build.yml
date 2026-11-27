@@ -1,8 +1,10 @@
 name: Firmware bauen
 
-# Jeder Push nach main: Firmware bauen und auf GitHub Pages veröffentlichen
-# (https://kirakodo.github.io/KiraWT32/). Der Loader auf devsven.de lädt die Firmware von dort.
-# Panels mit automatischem Update installieren nur, wenn die Nummer in VERSION steigt.
+# Jeder Push nach main baut die Firmware.
+# Steigt die Nummer in VERSION (kein Tag v<VERSION> vorhanden), entsteht ein GitHub Release
+# mit allen Firmware-Dateien. Panels holen Updates direkt aus dem neuesten Release.
+# GitHub Pages (https://kirakodo.github.io/KiraWT32/) spiegelt das neueste Release für den Loader
+# (der Browser darf Release-Dateien nicht direkt laden) und liefert Skript, Stil und Installer.
 
 on:
   push:
@@ -11,24 +13,33 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
 concurrency:
-  group: pages
+  group: build-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Version bestimmen
         run: |
           BASE=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' VERSION)
-          echo "KW_VERSION=${BASE}+${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && ! gh release view "v$BASE" >/dev/null 2>&1; then
+            echo "RELEASE=1" >> "$GITHUB_ENV"
+            echo "KW_VERSION=$BASE" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE=0" >> "$GITHUB_ENV"
+            echo "KW_VERSION=${BASE}-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          fi
 
       - uses: actions/cache@v4
         with:
@@ -48,8 +59,26 @@ jobs:
         working-directory: firmware
         run: pio run -e wt32-sc01
 
-      - name: Ordner für GitHub Pages und devsven.de zusammenstellen
+      - name: Firmware-Dateien zusammenstellen
         run: tools/package.sh "$KW_VERSION"
+
+      - name: GitHub Release erstellen
+        if: env.RELEASE == '1'
+        run: |
+          gh release create "v$BASE" dist/release/* \
+            --title "KiraWT32 $BASE" --target "$GITHUB_SHA" \
+            --notes "Firmware $BASE für das WT32-SC01. Installation: https://devsven.de/Key/WT32 – eingerichtete Panels aktualisieren sich automatisch."
+
+      - name: Neuestes Release für GitHub Pages spiegeln
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p dist/pages/firmware
+          if gh release view >/dev/null 2>&1; then
+            gh release download --dir dist/pages/firmware --clobber
+          else
+            cp dist/release/* dist/pages/firmware/
+          fi
+          ls -la dist/pages/firmware
 
       - uses: actions/upload-artifact@v4
         with:
@@ -65,6 +94,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

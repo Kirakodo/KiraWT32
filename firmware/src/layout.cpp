@@ -147,7 +147,7 @@ static void loadDashboard() {
       String code = res["code"] | "";
       String msg = res["message"] | "";
       if (code == "config_not_found" || msg.indexOf("not found") >= 0 || msg.indexOf("Unknown") >= 0)
-        apply("Dashboard „" + dp + "“ nicht gefunden.\nBitte in HA ein Dashboard mit der Adresse /" + dp + " anlegen\n(Einstellungen → Dashboards).", 0);
+        apply("Dashboard „" + dp + "“ nicht gefunden oder noch leer.\nIn HA unter Einstellungen → Dashboards ein Dashboard\nmit der Adresse /" + dp + " anlegen und eine Karte hinzufügen.", 0);
       else
         apply("Dashboard konnte nicht geladen werden:\n" + msg, 0);
       return;

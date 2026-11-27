@@ -1,27 +1,2 @@
-/* KiraWT32 – Stile für die KeyLink-Bereiche (helle Karte der KeyLink-Seite) */
-.kw h2 { display: flex; align-items: center; gap: .55rem; color: #0f172a; font-size: 1.4rem; margin: 0 0 .6rem !important; border: 0 !important; padding: 0 !important; }
-.kw h2 i { color: #2563eb; }
-.kw h3 { font-size: 1.1rem !important; margin: 1.6rem 0 .6rem !important; }
-.kw-leise { color: #64748b; margin: 0 0 1rem; }
-.kw-klein { font-size: .85rem; }
-.kw-reihe { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .4rem 0 1rem; }
-.kw-badge { padding: .3rem .8rem; border-radius: 999px; font-size: .8rem; font-weight: 700; color: #475569;
-	background: rgba(79, 90, 147, .06); border: 1px solid rgba(79, 90, 147, .15); }
-.kw-badge.is-ok { color: #15803d; border-color: rgba(34, 197, 94, .35); background: rgba(34, 197, 94, .1); }
-.kw-hinweis { padding: .8rem 1rem; border-radius: 12px; margin-bottom: 1rem; }
-.kw-warn { background: rgba(229, 72, 77, .08); border: 1px solid rgba(229, 72, 77, .35); color: #b91c1c; }
-.kw-infos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .6rem; margin: .4rem 0 1.2rem; }
-.kw-infos div { background: rgba(79, 90, 147, .05); border: 1px solid rgba(79, 90, 147, .12); border-radius: 10px; padding: .55rem .8rem; font-size: .85rem; color: #64748b; }
-.kw-infos b { display: block; color: #0f172a; font-weight: 700; overflow-wrap: anywhere; }
-.kw-form fieldset { border: 1px solid rgba(79, 90, 147, .15); border-radius: 14px; padding: 1rem 1.1rem; margin: 0 0 1rem; }
-.kw-form legend { float: none; width: auto; padding: 0 .4rem; margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a; }
-.kw-form .form-label { margin-bottom: .3rem; font-weight: 600; color: #334155; }
-.kw-wert { float: right; font-weight: 700; color: #2563eb; margin-left: .5rem; }
-.kw-hilfe { margin: .6rem 0 .6rem; font-size: .92rem; border: 0 !important; padding: 0 !important; }
-.kw-hilfe summary { cursor: pointer; color: #2563eb; font-weight: 600 !important; margin-bottom: .4rem; }
-.kw-meldung { min-height: 1.5em; margin: .4rem 0 0; font-weight: 600; }
-.kw-meldung.ok { color: #15803d; }
-.kw-meldung.fehler { color: #b91c1c; }
-.kw-protokoll { margin-top: 1rem; }
-.kw-code, .kw pre[data-kw="beispiel"] { max-height: 360px; overflow: auto; white-space: pre-wrap; font-size: .8rem !important; }
-esp-web-install-button { display: inline-block; margin: .2rem 0 1rem; }
+/* KiraWT32 – nur das Nötigste, der Rest kommt von Bootstrap der KeyLink-Seite */
+.kw-code { max-height: 360px; overflow: auto; white-space: pre-wrap; font-size: .8rem; }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Baut zwei Ordner:
-#   dist/pages/    -> GitHub Pages (https://kirakodo.github.io/KiraWT32/): Firmware, Manifest, Installer, Skript, Stil
+# Baut drei Ordner:
+#   dist/release/  -> Dateien für das GitHub Release (Firmware-Teile, Gesamtdatei, OTA-Datei, manifest.json)
+#   dist/pages/    -> GitHub Pages: Skript, Stil, Installer (esptool-js); Firmware kommt aus dem neuesten Release
 #   dist/keylink/  -> devsven.de SUBPAGES/keylink/WT32/ (nur PHP-Karten)
 set -euo pipefail
 VER="${1:?Version fehlt}"
@@ -10,29 +11,31 @@ PIO="${PLATFORMIO_CORE_DIR:-$HOME/.platformio}"
 rm -rf "$ROOT/dist" && mkdir -p "$ROOT/dist"
 cp -r "$ROOT/pages" "$ROOT/dist/pages"
 cp -r "$ROOT/keylink" "$ROOT/dist/keylink"
-OUT="$ROOT/dist/pages/firmware"
+OUT="$ROOT/dist/release"
 mkdir -p "$OUT"
 
-BOOT_APP0="$PIO/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
-ESPTOOL="$PIO/packages/tool-esptoolpy/esptool.py"
-python3 "$ESPTOOL" --chip esp32 merge_bin -o "$OUT/kirawt32-full.bin" \
-  --flash_mode dio --flash_freq 80m --flash_size 4MB \
-  0x1000 "$BUILD/bootloader.bin" \
-  0x8000 "$BUILD/partitions.bin" \
-  0xe000 "$BOOT_APP0" \
-  0x10000 "$BUILD/firmware.bin"
+cp "$BUILD/bootloader.bin" "$OUT/bootloader.bin"
+cp "$BUILD/partitions.bin" "$OUT/partitions.bin"
+cp "$PIO/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin" "$OUT/boot_app0.bin"
 cp "$BUILD/firmware.bin" "$OUT/kirawt32-ota.bin"
+python3 "$PIO/packages/tool-esptoolpy/esptool.py" --chip esp32 merge_bin -o "$OUT/kirawt32-full.bin" \
+  --flash_mode dio --flash_freq 80m --flash_size 4MB \
+  0x1000 "$OUT/bootloader.bin" 0x8000 "$OUT/partitions.bin" 0xe000 "$OUT/boot_app0.bin" 0x10000 "$OUT/kirawt32-ota.bin"
 
-# Manifest für ESP Web Tools; Feld "ota" nutzt die Firmware für automatische Updates.
+# Manifest für den Loader: Teile mit Adresse (Einstellungen im NVS bleiben beim Aktualisieren erhalten)
 cat > "$OUT/manifest.json" <<JSON
 {
   "name": "KiraWT32",
   "version": "$VER",
-  "new_install_prompt_erase": true,
+  "chip": "ESP32",
   "ota": "kirawt32-ota.bin",
-  "builds": [
-    { "chipFamily": "ESP32", "parts": [ { "path": "kirawt32-full.bin", "offset": 0 } ] }
-  ]
+  "teile": [
+    { "datei": "bootloader.bin", "adresse": 4096 },
+    { "datei": "partitions.bin", "adresse": 32768 },
+    { "datei": "boot_app0.bin", "adresse": 57344 },
+    { "datei": "kirawt32-ota.bin", "adresse": 65536 }
+  ],
+  "komplett": { "datei": "kirawt32-full.bin", "adresse": 0 }
 }
 JSON
 touch "$ROOT/dist/pages/.nojekyll"

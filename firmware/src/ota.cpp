@@ -19,7 +19,9 @@ static int cmpVer(const String &a, const String &b) {
   sscanf(b.c_str(), "%d.%d.%d", &y[0], &y[1], &y[2]);
   for (int i = 0; i < 3; i++)
     if (x[i] != y[i]) return x[i] < y[i] ? -1 : 1;
-  return 0;
+  // Testversion (z. B. 0.2.0-dev.7) ist älter als das fertige Release 0.2.0
+  bool da = a.indexOf('-') >= 0, db = b.indexOf('-') >= 0;
+  return da == db ? 0 : (da ? -1 : 1);
 }
 
 static void check(bool install) {
