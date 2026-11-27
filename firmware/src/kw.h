@@ -79,7 +79,7 @@ struct Settings {
   uint8_t saverBright = 10;
   bool popups = true;
   bool otaAuto = true;
-  String otaUrl = "https://devsven.de/firmware/WT32/manifest.json";
+  String otaUrl = "https://kirakodo.github.io/KiraWT32/firmware/manifest.json";
   String tz = "CET-1CEST,M3.5.0,M10.5.0/3";
   String layoutPath = "/local/kirawt32/{panel}.json";
 };

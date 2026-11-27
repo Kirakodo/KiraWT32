@@ -1,14 +1,23 @@
 name: Firmware bauen
 
+# Jeder Push nach main: Firmware bauen und auf GitHub Pages veröffentlichen
+# (https://kirakodo.github.io/KiraWT32/). Der Loader auf devsven.de lädt die Firmware von dort.
+# Panels mit automatischem Update installieren nur, wenn die Nummer in VERSION steigt.
+
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -18,14 +27,8 @@ jobs:
 
       - name: Version bestimmen
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            V="${GITHUB_REF#refs/tags/v}"
-          else
-            BASE=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' VERSION)
-            V="${BASE}-dev.${GITHUB_RUN_NUMBER}"
-          fi
-          echo "KW_VERSION=$V" >> "$GITHUB_ENV"
-          echo "Version: $V"
+          BASE=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' VERSION)
+          echo "KW_VERSION=${BASE}+${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
 
       - uses: actions/cache@v4
         with:
@@ -45,19 +48,26 @@ jobs:
         working-directory: firmware
         run: pio run -e wt32-sc01
 
-      - name: Upload-Ordner für devsven.de zusammenstellen
+      - name: Ordner für GitHub Pages und devsven.de zusammenstellen
         run: tools/package.sh "$KW_VERSION"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: WT32-Upload-${{ env.KW_VERSION }}
-          path: dist/devsven.de
+          name: KeyLink-WT32-${{ env.KW_VERSION }}
+          path: dist/keylink
 
-      - name: Release anlegen (nur bei Tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
-          files: |
-            dist/devsven.de/firmware/WT32/kirawt32-full.bin
-            dist/devsven.de/firmware/WT32/kirawt32-ota.bin
-            dist/WT32-Upload.zip
+          path: dist/pages
+
+  pages:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

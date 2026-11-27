@@ -10,29 +10,27 @@ Eigene Firmware für das **WT32-SC01** (ESP32-WROVER-B, 4 MB Flash, 8 MB PSRAM, 
 - Mehrere Seiten (Tabs oder Wischen), mehrere Panels mit eigenem Layout
 - Design hell/dunkel/automatisch (nach `sun.sun`), Nachtdimmung, Bildschirmschoner, PIN-Sperre
 - Popups und Befehle aus HA über das Ereignis `kirawt32_befehl`
-- Automatische Updates über devsven.de
+- Automatische Updates über GitHub Pages
 
 ## Ordner
 
 | Ordner | Inhalt |
 | --- | --- |
 | `firmware/` | PlatformIO-Projekt (Arduino, LVGL 9, LovyanGFX, ArduinoJson, WebSockets) |
-| `web/keylink/WT32/` | KeyLink-Bereiche Loader, Konfigurator, Layout (= `SUBPAGES/keylink/WT32/` auf devsven.de) |
-| `web/firmware/WT32/` | Öffentliche Dateien: Installer-Skripte, Stil, Skript (= `/firmware/WT32/`, Firmware kommt vom Build dazu) |
-| `tools/` | `package.sh` (Upload-Ordner mit Firmware bauen), `gen_fonts.sh` (Schriften) |
-| `.github/workflows/` | Baut bei jedem Push die Firmware und den fertigen Loader-Ordner |
+| `keylink/` | KeyLink-Karten für devsven.de (`SUBPAGES/keylink/WT32/`): Loader, Konfigurator, Layout |
+| `pages/` | Wird mit der Firmware auf GitHub Pages veröffentlicht: Installer (ESP Web Tools), Skript, Stil |
+| `tools/` | `package.sh` (Ordner für Pages und devsven.de bauen), `gen_fonts.sh` (Schriften) |
 
-## Bauen
+## Bauen und Veröffentlichen
 
-GitHub Actions baut bei jedem Push nach `main`. Unter **Actions → letzter Lauf → Artifacts** liegt
-`WT32-Upload-<version>`. Darin liegen die Ordner genau wie auf dem Server:
-`SUBPAGES/keylink/WT32/` und `firmware/WT32/`.
+Jeder Push nach `main` baut die Firmware und veröffentlicht sie auf GitHub Pages:
+`https://kirakodo.github.io/KiraWT32/firmware/manifest.json`. Der Loader auf devsven.de und die
+automatischen Updates holen die Firmware von dort. Auf devsven.de liegen nur die PHP-Karten aus `keylink/`.
 
-Ein Release mit neuer Versionsnummer: `VERSION` anpassen, dann Tag `v<version>` pushen.
-Panels mit „Updates automatisch“ holen sich die neue Version innerhalb von 6 Stunden.
+Panels mit „Updates automatisch“ installieren eine neue Version nur, wenn die Nummer in `VERSION` steigt.
 
 Lokal: `cd firmware && pio run -t upload`.
 
 ## Layout
 
-Siehe Bereich „Layout“ auf der KeyLink-Seite (`web/keylink/WT32/Layout.php`).
+Siehe Bereich „Layout“ auf der KeyLink-Seite (`keylink/Layout.php`).

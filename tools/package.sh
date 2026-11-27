@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Baut den Upload-Ordner dist/devsven.de – Ordner wie auf dem Server (Webroot htdocs):
-#   SUBPAGES/keylink/WT32/  KeyLink-Bereiche (Loader.php, Konfigurator.php, Layout.php)
-#   firmware/WT32/          öffentlich: Firmware, Manifest, Installer-Skripte
+# Baut zwei Ordner:
+#   dist/pages/    -> GitHub Pages (https://kirakodo.github.io/KiraWT32/): Firmware, Manifest, Installer, Skript, Stil
+#   dist/keylink/  -> devsven.de SUBPAGES/keylink/WT32/ (nur PHP-Karten)
 set -euo pipefail
 VER="${1:?Version fehlt}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/firmware/.pio/build/wt32-sc01"
 PIO="${PLATFORMIO_CORE_DIR:-$HOME/.platformio}"
-UP="$ROOT/dist/devsven.de"
-OUT="$UP/firmware/WT32"
-rm -rf "$ROOT/dist" && mkdir -p "$UP/SUBPAGES/keylink" "$UP/firmware"
-cp -r "$ROOT/web/keylink/WT32" "$UP/SUBPAGES/keylink/"
-cp -r "$ROOT/web/firmware/WT32" "$UP/firmware/"
+rm -rf "$ROOT/dist" && mkdir -p "$ROOT/dist"
+cp -r "$ROOT/pages" "$ROOT/dist/pages"
+cp -r "$ROOT/keylink" "$ROOT/dist/keylink"
+OUT="$ROOT/dist/pages/firmware"
+mkdir -p "$OUT"
 
 BOOT_APP0="$PIO/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
 ESPTOOL="$PIO/packages/tool-esptoolpy/esptool.py"
@@ -23,7 +23,7 @@ python3 "$ESPTOOL" --chip esp32 merge_bin -o "$OUT/kirawt32-full.bin" \
   0x10000 "$BUILD/firmware.bin"
 cp "$BUILD/firmware.bin" "$OUT/kirawt32-ota.bin"
 
-# Manifest für ESP Web Tools (Feld "ota" nutzt die Firmware für automatische Updates)
+# Manifest für ESP Web Tools; Feld "ota" nutzt die Firmware für automatische Updates.
 cat > "$OUT/manifest.json" <<JSON
 {
   "name": "KiraWT32",
@@ -35,7 +35,6 @@ cat > "$OUT/manifest.json" <<JSON
   ]
 }
 JSON
-echo "$VER" > "$OUT/version.txt"
-(cd "$ROOT/dist" && zip -qr WT32-Upload.zip devsven.de)
-echo "Fertig: $UP (Version $VER)"
-find "$UP" -maxdepth 3 | sort
+touch "$ROOT/dist/pages/.nojekyll"
+echo "Fertig (Version $VER)"
+find "$ROOT/dist" -maxdepth 2 | sort

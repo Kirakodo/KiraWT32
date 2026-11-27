@@ -8,6 +8,11 @@
 	const q = (n, root = document) => root.querySelector(`[data-kw="${n}"]`);
 	const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+	const BASIS = new URL('.', document.currentScript ? document.currentScript.src : 'https://kirakodo.github.io/KiraWT32/').href;
+	const vEl = q('version');
+	if (vEl) fetch(BASIS + 'firmware/manifest.json', { cache: 'no-store' })
+		.then((r) => r.json()).then((m) => (vEl.textContent = m.version)).catch(() => (vEl.textContent = 'unbekannt'));
+
 	if (!('serial' in navigator)) document.querySelectorAll('[data-kw-kein-serial]').forEach((e) => (e.hidden = false));
 
 	let panelName = 'panel';
