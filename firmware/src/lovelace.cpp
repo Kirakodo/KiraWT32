@@ -38,7 +38,7 @@ static void addText(JsonArray els, const String &text, int size, int cols) {
   e["text"] = text;
   e["groesse"] = size;
   e["breite"] = cols;
-  e["hoehe"] = 1;
+  e["hoehe"] = text.length() > 60 ? 2 : 1;
 }
 
 // Markdown grob in Klartext (Überschriften, Fettdruck, Vorlagen entfernen)
@@ -192,6 +192,8 @@ bool lovelace_convert(JsonVariantConst cfgv, JsonDocument &out, String &err) {
     if (!t.length()) t = String("Seite ") + n;
     s["titel"] = t;
     JsonArray els = s["elemente"].to<JsonArray>();
+    // Kopfzeile einer Abschnitte-Ansicht (z. B. Markdown „Hallo …“)
+    if (v["header"]["card"].is<JsonObjectConst>()) addCard(v["header"]["card"], els, cols, 0);
     for (JsonVariantConst c : v["cards"].as<JsonArrayConst>()) addCard(c, els, cols, 0);
     for (JsonVariantConst sec : v["sections"].as<JsonArrayConst>()) {
       addText(els, sec["title"] | "", 20, cols);
@@ -204,6 +206,8 @@ bool lovelace_convert(JsonVariantConst cfgv, JsonDocument &out, String &err) {
       if (!e["entity"].is<const char *>()) els.remove(els.size() - 1);
       else e["typ"] = "sensor";
     }
+    if (!els.size())
+      addText(els, "Auf dieser Seite gibt es noch keine Karten, die das Panel anzeigen kann.\nIn HA z. B. Kachel-, Schaltflächen- oder Entitäten-Karten hinzufügen.", 20, cols);
   }
   if (!seiten.size()) {
     err = "Das Dashboard hat keine Ansichten.";
