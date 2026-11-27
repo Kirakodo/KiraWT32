@@ -20,8 +20,8 @@ struct EvSub { String type; uint32_t id; std::vector<EventCb> cbs; };
 static std::vector<EvSub> evSubs;
 static bool needResub = false;
 // Abos mit eigenen Ereignissen (z. B. render_template): werden nach jedem Verbinden neu gesendet
-struct Stream { String cmd; EventCb cb; uint32_t id; };
-static std::vector<Stream> streams;
+struct HaStream { String cmd; EventCb cb; uint32_t id; };
+static std::vector<HaStream> streams;
 static String userName;
 
 static uint32_t lastConnectTry = 0;
@@ -64,7 +64,7 @@ static void sendJson(JsonDocument &d) {
   ws.sendTXT(s);
 }
 
-static void sendStream(Stream &st) {
+static void sendStream(HaStream &st) {
   JsonDocument d(SpiRamAllocator::instance());
   if (deserializeJson(d, st.cmd)) return;
   st.id = msgId++;
@@ -368,7 +368,7 @@ bool ha_http_get(const String &path, String *body, uint8_t **bin, size_t *binLen
 }
 
 void ha_stream(JsonDocument &cmd, EventCb cb) {
-  Stream st;
+  HaStream st;
   serializeJson(cmd, st.cmd);
   st.cb = cb;
   st.id = 0;
