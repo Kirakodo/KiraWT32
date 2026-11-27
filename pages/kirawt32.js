@@ -108,7 +108,7 @@
 				zeige('Verbinde mit dem Panel …', 0);
 				const chip = await loader.main();
 				ausgabe('Chip: ' + chip + '\n');
-				if (!/ESP32(?!-)/.test(chip)) throw new Error('Unerwarteter Chip: ' + chip + ' (erwartet: ESP32)');
+				if (!/^ESP32(?!-?[SCHP]\d)/i.test(chip)) throw new Error('Unerwarteter Chip: ' + chip + ' (erwartet: ESP32)');
 				const gesamt = dateien.reduce((s, d) => s + d.data.length, 0);
 				const fertig = new Array(dateien.length).fill(0);
 				zeige(loeschen ? 'Lösche Speicher und installiere …' : 'Installiere …', 0);
