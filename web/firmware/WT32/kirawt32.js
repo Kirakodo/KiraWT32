@@ -1,15 +1,22 @@
-/* KiraWT32 Loader: Einstellungen per Web Serial (USB) lesen und schreiben.
-   Protokoll: JSON-Zeile senden, Antworten beginnen mit "@KW ". */
+/* KiraWT32 – Skript für die KeyLink-Bereiche Loader, Konfigurator und Layout.
+   Konfigurator: Einstellungen per Web Serial (USB). Protokoll: JSON-Zeile senden, Antworten beginnen mit "@KW ". */
 (() => {
 	'use strict';
-	const $ = (s) => document.querySelector(s);
-	const form = $('#form');
-	const logEl = $('#log');
-	let port = null, reader = null, writer = null, puffer = '', warteAuf = null;
+	if (window.__kirawt32) return;
+	window.__kirawt32 = true;
 
-	if (!('serial' in navigator)) $('#kein-serial').hidden = false;
+	const q = (n, root = document) => root.querySelector(`[data-kw="${n}"]`);
+	const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-	// ---------- Beispiel-Layout ----------
+	if (!('serial' in navigator)) document.querySelectorAll('[data-kw-kein-serial]').forEach((e) => (e.hidden = false));
+
+	let panelName = 'panel';
+	const setPanelName = (n) => {
+		panelName = n || 'panel';
+		document.querySelectorAll('[data-kw-panelname]').forEach((e) => (e.textContent = panelName));
+	};
+
+	// ---------------- Layout: Beispiel ----------------
 	const beispiel = {
 		navigation: 'tabs',
 		spalten: 2,
@@ -37,37 +44,45 @@
 		]
 	};
 	const beispielText = JSON.stringify(beispiel, null, 2);
-	$('#beispiel').textContent = beispielText;
-	$('#beispiel-kopieren').onclick = async () => {
-		await navigator.clipboard.writeText(beispielText);
-		$('#beispiel-kopieren').textContent = 'Kopiert ✓';
-		setTimeout(() => ($('#beispiel-kopieren').textContent = 'Beispiel kopieren'), 2000);
-	};
-	$('#beispiel-laden').onclick = () => {
-		const name = (form.panel_name.value || 'panel') + '.json';
-		const a = document.createElement('a');
-		a.href = URL.createObjectURL(new Blob([beispielText], { type: 'application/json' }));
-		a.download = name;
-		a.click();
-	};
+	const bsp = q('beispiel');
+	if (bsp) {
+		bsp.textContent = beispielText;
+		const kop = q('beispiel-kopieren');
+		kop.onclick = async () => {
+			await navigator.clipboard.writeText(beispielText);
+			const alt = kop.innerHTML;
+			kop.textContent = 'Kopiert ✓';
+			setTimeout(() => (kop.innerHTML = alt), 2000);
+		};
+		q('beispiel-laden').onclick = () => {
+			const a = document.createElement('a');
+			a.href = URL.createObjectURL(new Blob([beispielText], { type: 'application/json' }));
+			a.download = panelName + '.json';
+			a.click();
+		};
+	}
 
-	// ---------- Anzeige ----------
+	// ---------------- Konfigurator ----------------
+	const box = document.getElementById('kw-konfigurator');
+	if (!box) return;
+	const form = q('form', box);
+	const logEl = q('log', box);
+	let port = null, reader = null, writer = null, puffer = '', warteAuf = null;
+
 	const log = (t) => {
 		logEl.textContent += t + '\n';
 		if (logEl.textContent.length > 40000) logEl.textContent = logEl.textContent.slice(-30000);
 		logEl.scrollTop = logEl.scrollHeight;
 	};
-	const meldung = (t, art = '') => { const m = $('#meldung'); m.textContent = t; m.className = 'meldung ' + art; };
-	const setStatus = (t, ok) => { const b = $('#verbindung'); b.textContent = t; b.className = 'badge' + (ok ? ' ok' : ''); };
-	document.querySelectorAll('input[type=range]').forEach((r) => {
-		const w = document.querySelector(`.wert[data-fuer="${r.name}"]`);
-		const upd = () => w && (w.textContent = r.value + ' %');
-		r.addEventListener('input', upd);
-		r.upd = upd;
+	const meldung = (t, art = '') => { const m = q('meldung', box); m.textContent = t; m.className = 'kw-meldung ' + art; };
+	const status = (t, ok) => { const b = q('status', box); b.textContent = t; b.className = 'kw-badge' + (ok ? ' is-ok' : ''); };
+	form.querySelectorAll('input[type=range]').forEach((r) => {
+		const w = form.querySelector(`.kw-wert[data-fuer="${r.name}"]`);
+		r.upd = () => w && (w.textContent = r.value + ' %');
+		r.addEventListener('input', r.upd);
 	});
-	form.panel_name.addEventListener('input', () => document.querySelectorAll('.panelname').forEach((e) => (e.textContent = form.panel_name.value || 'panel')));
+	form.panel_name.addEventListener('input', () => setPanelName(form.panel_name.value));
 
-	// ---------- Serielle Verbindung ----------
 	async function senden(obj, erwarte, timeout = 4000) {
 		if (!writer) throw new Error('Nicht verbunden');
 		const p = erwarte ? new Promise((res, rej) => {
@@ -105,49 +120,48 @@
 
 	async function verbinden() {
 		try {
+			if (!('serial' in navigator)) throw new Error('Dieser Browser kann nicht auf USB zugreifen (Chrome oder Edge verwenden).');
 			port = await navigator.serial.requestPort();
 			await port.open({ baudRate: 115200 });
 			await port.setSignals({ dataTerminalReady: false, requestToSend: false });
 			writer = port.writable.getWriter();
 			lesen();
-			setStatus('verbunden …', false);
-			$('#verbinden').hidden = true;
-			$('#trennen').hidden = false;
+			status('verbunden …', false);
+			q('verbinden', box).hidden = true;
+			q('trennen', box).hidden = false;
 			let info = null;
 			for (let i = 0; i < 6 && !info; i++) {
 				try { info = await senden({ cmd: 'info' }, ['info'], 1500); } catch { /* Panel startet evtl. noch */ }
 			}
-			if (!info) throw new Error('Das Panel antwortet nicht. Ist die KiraWT32-Firmware installiert (Schritt 1)?');
+			if (!info) throw new Error('Das Panel antwortet nicht. Ist die KiraWT32-Firmware installiert (Loader)?');
 			zeigeInfo(info);
-			setStatus('verbunden', true);
+			status('verbunden', true);
 		} catch (e) {
-			meldungOhneForm(e.message);
+			const g = q('geraet', box);
+			g.hidden = false;
+			g.innerHTML = `<div>Fehler<b>${esc(e.message)}</b></div>`;
 			await trennen();
 		}
 	}
-
-	function meldungOhneForm(t) { form.hidden ? alertBox(t) : meldung(t, 'fehler'); }
-	function alertBox(t) { const g = $('#geraet'); g.hidden = false; g.innerHTML = `<div><b>Fehler</b>${escapeHtml(t)}</div>`; }
-	const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 	async function trennen() {
 		try { if (reader) await reader.cancel(); } catch {}
 		try { if (writer) writer.releaseLock(); } catch {}
 		try { if (port) await port.close(); } catch {}
 		port = reader = writer = null;
-		setStatus('nicht verbunden', false);
-		$('#verbinden').hidden = false;
-		$('#trennen').hidden = true;
+		status('nicht verbunden', false);
+		q('verbinden', box).hidden = false;
+		q('trennen', box).hidden = true;
 	}
 
 	function zeigeInfo(d) {
-		const g = $('#geraet');
+		const g = q('geraet', box);
 		const ja = (b) => (b ? '✓ verbunden' : '✗ nicht verbunden');
 		g.hidden = false;
 		g.innerHTML = [
 			['Firmware', d.fw], ['WLAN', ja(d.wlan) + (d.ip ? ' (' + d.ip + ')' : '')], ['Home Assistant', ja(d.ha)],
 			['Layout', d.layout ? '✓ geladen' : (d.layout_fehler || '–')], ['Update', d.ota], ['MAC', d.mac]
-		].map(([k, v]) => `<div>${k}<b>${escapeHtml(v ?? '–')}</b></div>`).join('');
+		].map(([k, v]) => `<div>${k}<b>${esc(v ?? '–')}</b></div>`).join('');
 		const c = d.cfg || {};
 		for (const el of form.elements) {
 			if (!el.name || !(el.name in c)) continue;
@@ -157,7 +171,7 @@
 		}
 		form.wlan_passwort.placeholder = c.wlan_passwort_gesetzt ? 'gespeichert – leer lassen = unverändert' : 'Passwort';
 		form.ha_token.placeholder = c.ha_token_gesetzt ? 'gespeichert – leer lassen = unverändert' : 'Token einfügen';
-		form.panel_name.dispatchEvent(new Event('input'));
+		setPanelName(form.panel_name.value);
 		form.hidden = false;
 	}
 
@@ -165,7 +179,6 @@
 		try { zeigeInfo(await senden({ cmd: 'info' }, ['info'])); } catch {}
 	}
 
-	// ---------- Formular ----------
 	form.addEventListener('submit', async (e) => {
 		e.preventDefault();
 		const cfg = {};
@@ -178,46 +191,37 @@
 		try {
 			const r = await senden({ cmd: 'set', cfg }, ['gespeichert']);
 			form.wlan_passwort.value = form.ha_token.value = '';
-			if (r.neustart) {
-				meldung('Gespeichert. Das Panel startet neu und verbindet sich …', 'ok');
-				setTimeout(aktualisieren, 9000);
-			} else {
-				meldung('Gespeichert ✓', 'ok');
-				aktualisieren();
-			}
+			if (r.neustart) { meldung('Gespeichert. Das Panel startet neu und verbindet sich …', 'ok'); setTimeout(aktualisieren, 9000); }
+			else { meldung('Gespeichert ✓', 'ok'); aktualisieren(); }
 		} catch (err) { meldung(err.message, 'fehler'); }
 	});
 
-	$('#scan').onclick = async () => {
-		$('#scan').disabled = true;
-		$('#scan').textContent = 'Suche …';
+	const knopf = (name, fn) => { const b = q(name, box); if (b) b.onclick = fn; };
+	knopf('scan', async () => {
+		const b = q('scan', box);
+		b.disabled = true;
+		b.textContent = 'Suche …';
 		try {
 			const r = await senden({ cmd: 'scan' }, ['scan'], 15000);
-			$('#netze').innerHTML = r.netze.sort((a, b) => b.rssi - a.rssi)
-				.map((n) => `<option value="${escapeHtml(n.ssid)}">${n.rssi} dBm${n.sicher ? '' : ' (offen)'}</option>`).join('');
-			meldung(r.netze.length + ' Netzwerke gefunden – Feld anklicken zur Auswahl.', 'ok');
+			document.getElementById('kw-netze').innerHTML = r.netze.sort((a, c) => c.rssi - a.rssi)
+				.map((n) => `<option value="${esc(n.ssid)}">${n.rssi} dBm${n.sicher ? '' : ' (offen)'}</option>`).join('');
+			meldung(r.netze.length + ' Netzwerke gefunden – ins Feld klicken zur Auswahl.', 'ok');
 		} catch (err) { meldung(err.message, 'fehler'); }
-		$('#scan').disabled = false;
-		$('#scan').textContent = 'Suchen';
-	};
-	$('#update').onclick = async () => {
-		try { await senden({ cmd: 'update' }, ['ok']); meldung('Update-Prüfung gestartet. Ist eine neue Version da, wird sie installiert.', 'ok'); setTimeout(aktualisieren, 8000); }
+		b.disabled = false;
+		b.textContent = 'Suchen';
+	});
+	const befehl = (cmd, text, warte) => async () => {
+		try { await senden({ cmd }, ['ok']); meldung(text, 'ok'); setTimeout(aktualisieren, warte); }
 		catch (err) { meldung(err.message, 'fehler'); }
 	};
-	$('#layout').onclick = async () => {
-		try { await senden({ cmd: 'layout_neu' }, ['ok']); meldung('Layout wird neu geladen.', 'ok'); setTimeout(aktualisieren, 3000); }
-		catch (err) { meldung(err.message, 'fehler'); }
-	};
-	$('#neustart').onclick = async () => {
-		try { await senden({ cmd: 'neustart' }, ['ok']); meldung('Panel startet neu …', 'ok'); setTimeout(aktualisieren, 8000); }
-		catch (err) { meldung(err.message, 'fehler'); }
-	};
-	$('#reset').onclick = async () => {
+	knopf('update', befehl('update', 'Update-Prüfung gestartet. Ist eine neue Version da, wird sie installiert.', 8000));
+	knopf('layout', befehl('layout_neu', 'Layout wird neu geladen.', 3000));
+	knopf('neustart', befehl('neustart', 'Panel startet neu …', 8000));
+	knopf('reset', async () => {
 		if (!confirm('Alle Einstellungen (WLAN, Home Assistant, Anzeige) auf dem Panel löschen?')) return;
-		try { await senden({ cmd: 'werksreset' }, ['ok']); meldung('Zurückgesetzt. Panel startet neu …', 'ok'); setTimeout(aktualisieren, 8000); }
-		catch (err) { meldung(err.message, 'fehler'); }
-	};
-	$('#verbinden').onclick = verbinden;
-	$('#trennen').onclick = trennen;
+		await befehl('werksreset', 'Zurückgesetzt. Panel startet neu …', 8000)();
+	});
+	knopf('verbinden', verbinden);
+	knopf('trennen', trennen);
 	if ('serial' in navigator) navigator.serial.addEventListener('disconnect', () => trennen());
 })();

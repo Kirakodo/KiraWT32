@@ -17,14 +17,16 @@ Eigene Firmware für das **WT32-SC01** (ESP32-WROVER-B, 4 MB Flash, 8 MB PSRAM, 
 | Ordner | Inhalt |
 | --- | --- |
 | `firmware/` | PlatformIO-Projekt (Arduino, LVGL 9, LovyanGFX, ArduinoJson, WebSockets) |
-| `loader/` | Loader- und Konfigurationsseite (= `SUBPAGES/link/WT32/` auf devsven.de) |
+| `web/keylink/WT32/` | KeyLink-Bereiche Loader, Konfigurator, Layout (= `SUBPAGES/keylink/WT32/` auf devsven.de) |
+| `web/firmware/WT32/` | Öffentliche Dateien: Installer-Skripte, Stil, Skript (= `/firmware/WT32/`, Firmware kommt vom Build dazu) |
 | `tools/` | `package.sh` (Upload-Ordner mit Firmware bauen), `gen_fonts.sh` (Schriften) |
 | `.github/workflows/` | Baut bei jedem Push die Firmware und den fertigen Loader-Ordner |
 
 ## Bauen
 
 GitHub Actions baut bei jedem Push nach `main`. Unter **Actions → letzter Lauf → Artifacts** liegt
-`WT32-Loader-<version>`: Das ist der komplette Ordner für den Upload nach `SUBPAGES/link/WT32/`.
+`WT32-Upload-<version>`. Darin liegen die Ordner genau wie auf dem Server:
+`SUBPAGES/keylink/WT32/` und `firmware/WT32/`.
 
 Ein Release mit neuer Versionsnummer: `VERSION` anpassen, dann Tag `v<version>` pushen.
 Panels mit „Updates automatisch“ holen sich die neue Version innerhalb von 6 Stunden.
@@ -33,4 +35,4 @@ Lokal: `cd firmware && pio run -t upload`.
 
 ## Layout
 
-Siehe `loader/anleitung.html` (auf der Loader-Seite verlinkt).
+Siehe Bereich „Layout“ auf der KeyLink-Seite (`web/keylink/WT32/Layout.php`).
