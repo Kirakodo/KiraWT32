@@ -154,7 +154,7 @@ static void bindSource(DTile *t) {
   JsonObjectConst q = t->def["quelle"];
   String typ = q["typ"] | "";
   JsonObjectConst a = t->def["aktion"];
-  if (!typ.length() && (a["typ"] | "") == String("gpio") && t->typ != "d_taste") {  // Schalter/Regler auf GPIO: Zustand vom Pin
+  if (!typ.length() && String(a["typ"] | "") == "gpio" && t->typ != "d_taste") {  // Schalter/Regler auf GPIO: Zustand vom Pin
     int pin = a["pin"] | -1;
     gpio_watch(pin, [t](int v) { showValue(t, String(v)); });
     return;
@@ -174,8 +174,8 @@ static void onClick(lv_event_t *e) {
   if (t->typ == "d_schalter") {
     bool n = !t->on;
     JsonObjectConst q = t->def["quelle"];
-    bool hasSrc = q["typ"].is<const char *>() || (t->def["aktion"]["typ"] | "") == String("gpio");
-    if (!hasSrc || (q["typ"] | "") == String("mqtt")) setOn(t, n);  // sofort zeigen, Rückmeldung korrigiert
+    bool hasSrc = q["typ"].is<const char *>() || String(t->def["aktion"]["typ"] | "") == "gpio";
+    if (!hasSrc || String(q["typ"] | "") == "mqtt") setOn(t, n);  // sofort zeigen, Rückmeldung korrigiert
     runAction(t, n ? "an" : "aus");
   } else {
     runAction(t, "");
