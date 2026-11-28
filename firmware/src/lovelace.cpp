@@ -408,6 +408,12 @@ static void addCardInner(JsonVariantConst c, JsonArray els, int cols, int depth)
       return;
     }
     if (String(e["typ"] | "") == "seite" && !e["name"].is<const char *>() && !e["entity"].is<const char *>()) e["name"] = "Weiter";
+  } else if (type == "custom:neonplan3d-card") {
+    // NeonPlan 3D: Plan per WebSocket aus der Integration, nativ gezeichnet (neonplan.cpp)
+    JsonObject e = addEl(els, JsonVariantConst(), "neonplan", cols, max(2, (board_height() - 60) / 104));
+    for (const char *k : {"plan", "floor", "room", "template", "theme", "accent"})
+      if (c[k].is<const char *>()) e[k] = c[k];
+    if (c["rooms"].is<JsonArrayConst>()) e["rooms"] = c["rooms"];
   } else if (type == "iframe" || type == "webpage" || type.startsWith("energy-") || type == "distribution") {
     addText(els, title.length() ? title : type, 14, cols);
     addText(els, type == "iframe" || type == "webpage" ? "Webseiten kann das Panel nicht anzeigen." : "Energie-Karten kann das Panel nicht anzeigen.", 14, cols);

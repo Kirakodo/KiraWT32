@@ -1115,6 +1115,7 @@ lv_obj_t *tile_create(const TileCtx &c) {
   else if (typ == "graph") o = tileGraph(c);
   else if (typ == "bild") o = tileCamera(c);
   else if (typ == "grundriss") o = tileFloor(c);
+  else if (typ == "neonplan") return neonplan_create(c);
   if (o) {
     tiles.back()->type = (typ == "bild" || typ == "grundriss") ? "kamera" : typ;
     if (c.def["bedingungen"].is<JsonArrayConst>()) watchConditions(o, c.def["bedingungen"]);
@@ -1130,6 +1131,7 @@ lv_obj_t *tile_create(const TileCtx &c) {
 void tiles_reset() {
   closeDlg();
   dtiles_reset();
+  neonplan_reset();
   tiles_gen++;
   for (Tile *t : tiles) {
     if (t->pix) heap_caps_free(t->pix);
@@ -1140,6 +1142,7 @@ void tiles_reset() {
 
 void tiles_loop() {
   dtiles_loop();
+  neonplan_loop();
   static uint32_t lastClock = 0;
   uint32_t now = millis();
   bool tick = now - lastClock > 1000;

@@ -287,3 +287,7 @@ int http_pending();
 lv_obj_t *dtile_create(const TileCtx &c);
 void dtiles_reset();
 void dtiles_loop();
+// NeonPlan 3D (Grundriss aus der HA-Integration neonplan3d)
+lv_obj_t *neonplan_create(const TileCtx &c);
+void neonplan_reset();
+void neonplan_loop();
