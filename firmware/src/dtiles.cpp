@@ -208,7 +208,20 @@ static void showValue(DTile *t, const String &raw) {
     lv_label_set_text(t->lbl, formatWert(t, raw).c_str());
 }
 // JSON-Pfad mit Punkten, Zahlen = Listenplatz: "lights.1.state.on", "switch:0.output", "AM2301.Temperature"
-static String jsonKey(const String &payload, const String &key) {
+static String jsonKey1(const String &payload, const String &key);
+static String jsonKey(const String &payload, const String &key) {  // "POWER1|POWER": erster Treffer
+  if (key.indexOf('|') < 0) return jsonKey1(payload, key);
+  int s = 0;
+  while (s <= (int)key.length()) {
+    int e = key.indexOf('|', s);
+    if (e < 0) e = key.length();
+    String r = jsonKey1(payload, key.substring(s, e));
+    if (r.length()) return r;
+    s = e + 1;
+  }
+  return "";
+}
+static String jsonKey1(const String &payload, const String &key) {
   if (!key.length()) return payload;
   JsonDocument d;
   if (deserializeJson(d, payload)) return payload;

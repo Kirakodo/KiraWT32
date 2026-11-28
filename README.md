@@ -40,10 +40,17 @@ Im Loader „Standard-Firmware (ohne HA)“ wählen oder im Konfigurator die Bet
 
 - Elemente frei platzieren (ziehen, Größe an der Ecke ändern, 4-px-Raster), mehrere Seiten, Hintergrundfarbe je Seite,
   Kopfzeile ein/aus, Hoch- oder Querformat.
-- Elemente: Text, Taste, Schalter, Regler, Wert, Balken, Uhr, Fläche, Bild, Seitenwechsel.
+- Elemente: Taste, Schalter, Regler, Plus/Minus (Sollwert), Seitenwechsel, Wert, Rundanzeige, Balken, Verlauf,
+  Statuslampe, Text, Uhr, Wetter (Open-Meteo, ohne Anmeldung), Fläche, Bild.
+- **Geräte-Assistenten**: Gerät wählen, IP eintragen, Funktion wählen – Adressen, Befehle und Statusabfrage werden
+  automatisch eingetragen. Shelly (Gen1 und Plus/Pro/Gen3), Tasmota (HTTP und MQTT), WLED, Philips Hue (Kopplung
+  über das Panel), Sonoff DIY, Zigbee2MQTT, ioBroker (simple-api), Relais/Eingänge am Panel, Webhook/Node-RED.
+  Bosch Smart Home/Alarm geht nicht direkt (Client-Zertifikat bzw. eigenes Protokoll), nur über ioBroker oder HA per MQTT.
+- Übersichtlich: Reiter Elemente/Geräte/Vorlagen/Ebenen, Eigenschaften in Abschnitten, Ausrichten, Rückgängig.
 - **Aktionen**: GPIO/Relais (an, aus, umschalten, PWM), MQTT-Nachricht, HTTP-Aufruf (GET/POST/PUT), Seite wechseln,
-  Panel-Befehl (Helligkeit, Display aus/an, Sperren, Neu laden, Update, Neustart). `{wert}` = Wert von Schalter/Regler.
-- **Anzeige-Werte** aus MQTT (auch JSON-Schlüssel wie `AM2301.Temperature`) oder von einem GPIO-Pin.
+  Panel-Befehl (Helligkeit, Display aus/an, Sperren, Neu laden, Update, Neustart). Platzhalter `{wert}`, `{wert255}`, `{wert254}`, `{an}`, `{AN}`, `{an01}`.
+- **Anzeige-Werte** aus MQTT, per HTTP-Abfrage im Intervall (JSON-Schlüssel wie `AM2301.Temperature`,
+  `lights.1.state.on`, Alternativen mit `|`) oder von einem GPIO-Pin. HTTP läuft im Hintergrund, das Display ruckelt nicht.
 - **Vorlagen**: Relais-Schalter, Dimmer (PWM), Temperatur (MQTT), Tasmota (HTTP/MQTT), Shelly, Rollladen,
   Tür-Kontakt, Uhr, Helligkeit, Navigation, Titelleiste und ganze Seiten.
 - Übertragen per USB oder WLAN, „Vom Panel laden“, Export/Import als Datei. Das Design liegt im Panel-Speicher
