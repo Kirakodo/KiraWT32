@@ -38,6 +38,7 @@ void setup() {
   board_init();
   ui_init();
   net_init();
+  http_init();
   ha_init();
   ha_on_command(kw_command);
   layout_init();
@@ -52,6 +53,7 @@ void setup() {
 void loop() {
   usb_loop();
   web_loop();
+  http_loop();
   net_loop();
   ha_loop();
   layout_loop();

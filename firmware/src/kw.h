@@ -275,8 +275,14 @@ using GpioCb = std::function<void(int value)>;
 void gpio_watch(int pin, GpioCb cb);
 void gpio_clear_watches();
 int gpio_get(int pin);  // -1 = Pin nicht eingerichtet
-// HTTP-Aufruf (Designer-Aktion)
-bool kw_http(const String &method, const String &url, const String &body);
+// HTTP (Designer-Aktionen, Statusabfragen): im Hintergrund-Task, Ergebnis im Haupt-Task
+using HttpCb = std::function<void(int code, const String &body)>;
+bool kw_http(const String &method, const String &url, const String &body);  // synchron
+int kw_http_body(const String &method, const String &url, const String &body, String *resp, const String &headers);
+void http_init();
+void http_loop();
+bool http_async(const String &method, const String &url, const String &body, HttpCb cb, const String &headers = "");
+int http_pending();
 // Designer-Elemente (typ "d_…")
 lv_obj_t *dtile_create(const TileCtx &c);
 void dtiles_reset();

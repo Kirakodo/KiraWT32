@@ -110,28 +110,3 @@ void fs_info(JsonObject o) {
     x["groesse"] = f.size();
   }
 }
-
-// HTTP-Aufruf für Designer-Aktionen (kurzer Zeitlimit, https ohne Zertifikatsprüfung: lokale Geräte)
-bool kw_http(const String &method, const String &url, const String &body) {
-  if (!net_ok() || !url.startsWith("http")) return false;
-  WiFiClient plain;
-  WiFiClientSecure sec;
-  sec.setInsecure();
-  HTTPClient http;
-  http.setTimeout(3000);
-  http.setConnectTimeout(2000);
-  bool ok = url.startsWith("https://") ? http.begin(sec, url) : http.begin(plain, url);
-  if (!ok) return false;
-  int code;
-  if (method == "POST") {
-    if (body.startsWith("{")) http.addHeader("Content-Type", "application/json");
-    code = http.POST(body);
-  } else if (method == "PUT") {
-    code = http.PUT(body);
-  } else {
-    code = http.GET();
-  }
-  http.end();
-  Serial.printf("HTTP %s %s -> %d\n", method.c_str(), url.c_str(), code);
-  return code > 0 && code < 400;
-}

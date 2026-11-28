@@ -109,6 +109,12 @@ void kw_handle(JsonObjectConst in, JsonDocument &out) {
   } else if (cmd == "speicher") {
     out["typ"] = "speicher";
     fs_info(out["speicher"].to<JsonObject>());
+  } else if (cmd == "http") {  // Geräte-Assistent: Anfrage vom Panel aus (z. B. Hue koppeln, Lampen auflisten)
+    String resp;
+    int code = kw_http_body(in["methode"] | "GET", in["url"] | "", in["body"] | "", &resp, in["kopf"] | "");
+    out["typ"] = "http";
+    out["status"] = code;
+    out["body"] = resp;
   } else if (cmd == "aktion") {  // wie kirawt32_befehl, z. B. zum Testen aus dem Designer
     kw_command(in["daten"].as<JsonObjectConst>());
     out["typ"] = "ok";
