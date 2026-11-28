@@ -27,7 +27,8 @@ void ota_to_json(JsonObject o) {
   o["intervall_stunden"] = cfg.otaHours;
   // Minuten bis zur nächsten automatischen Prüfung
   uint32_t now = millis();
-  uint32_t next = !firstDone ? (now < 60000 ? 60000 - now : 0) : (uint32_t)cfg.otaHours * 3600000UL - min((uint32_t)(now - lastCheck), (uint32_t)cfg.otaHours * 3600000UL);
+  uint32_t iv = (uint32_t)cfg.otaHours * 3600000UL, seit = now - lastCheck;
+  uint32_t next = !firstDone ? (now < 60000 ? 60000 - now : 0) : (seit >= iv ? 0 : iv - seit);
   o["naechste_minuten"] = cfg.otaAuto ? (int)((next + 59999) / 60000) : -1;
 }
 
