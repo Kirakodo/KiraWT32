@@ -555,18 +555,24 @@
 		try {
 			if (s.offen()) await s.schliessen();
 			status('verbinde …', false);
-			panelInfo = perWlan ? await window.kwWlanVerbinden($('adresse').value) : (await s.oeffnen(), await s.info());
-			verbunden(true);
-			status((s.art === 'wlan' ? 'WLAN' : 'USB') + ': ' + (panelInfo.cfg && panelInfo.cfg.panel_name || 'Panel'), true);
-			if (panelInfo.ip && panelInfo.ip !== '0.0.0.0') $('adresse').value = panelInfo.ip;
-			if (panelInfo.modus !== 'standard') meld('Hinweis: Das Panel läuft im Home-Assistant-Betrieb. Designs werden nur im Standard-Betrieb angezeigt (Konfigurator → Betriebsart).', 'fehler');
-			else meld('Verbunden ✓' + (panelInfo.speicher && panelInfo.speicher.ok ? ' Speicher frei: ' + Math.round((panelInfo.speicher.gesamt - panelInfo.speicher.belegt) / 1024) + ' KB' : ''), 'ok');
-			const quer = panelInfo.breite > panelInfo.hoehe;
-			if (panelInfo.breite && quer !== (D.ausrichtung === 'quer')) meld('Achtung: Das Panel steht im ' + (quer ? 'Querformat' : 'Hochformat') + ', der Entwurf im ' + (quer ? 'Hochformat' : 'Querformat') + '. Oben umstellen oder im Konfigurator die Ausrichtung ändern.', 'fehler');
+			const info = perWlan ? await window.kwWlanVerbinden($('adresse').value) : (await s.oeffnen(), await s.info());
+			s.verbunden(info);
 		} catch (e) {
 			if (e.name !== 'NotFoundError') meld(e.message, 'fehler');
 			await s.schliessen();
 			verbunden(false);
+		}
+	}
+	function angemeldet(info) {
+		panelInfo = info;
+		verbunden(true);
+		status(S().beschreibung(), true);
+		if (panelInfo.ip && panelInfo.ip !== '0.0.0.0') $('adresse').value = panelInfo.ip;
+		{
+			if (panelInfo.modus !== 'standard') meld('Hinweis: Das Panel läuft im Home-Assistant-Betrieb. Designs werden nur im Standard-Betrieb angezeigt (Konfigurator → Betriebsart).', 'fehler');
+			else meld('Verbunden ✓' + (panelInfo.speicher && panelInfo.speicher.ok ? ' Speicher frei: ' + Math.round((panelInfo.speicher.gesamt - panelInfo.speicher.belegt) / 1024) + ' KB' : ''), 'ok');
+			const quer = panelInfo.breite > panelInfo.hoehe;
+			if (panelInfo.breite && quer !== (D.ausrichtung === 'quer')) meld('Achtung: Das Panel steht im ' + (quer ? 'Querformat' : 'Hochformat') + ', der Entwurf im ' + (quer ? 'Hochformat' : 'Querformat') + '. Oben umstellen oder im Konfigurator die Ausrichtung ändern.', 'fehler');
 		}
 	}
 	try { $('adresse').value = (window.kwLetzteAdresse && window.kwLetzteAdresse()) || ''; } catch {}
@@ -574,7 +580,14 @@
 	$('wlan').onclick = () => verbinden(true);
 	$('adresse').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); verbinden(true); } });
 	$('trennen').onclick = async () => { await S().schliessen(); };
-	const warteAufSkript = setInterval(() => { if (S()) { clearInterval(warteAufSkript); S().beimTrennen.push(() => verbunden(false)); } }, 200);
+	const warteAufSkript = setInterval(() => {
+		if (!S()) return;
+		clearInterval(warteAufSkript);
+		S().beimTrennen.push(() => { verbunden(false); panelInfo = null; meld('Verbindung getrennt.'); });
+		S().beimVerbinden.push(angemeldet);
+		if (S().offen() && S().panel) angemeldet(S().panel);  // schon in einer anderen Karte verbunden
+		if (window.kwLeiste) window.kwLeiste($('usb').parentElement, $('trennen'));
+	}, 200);
 
 	// Datei in Stücken übertragen (Base64), jedes Stück wird vom Panel bestätigt
 	const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };

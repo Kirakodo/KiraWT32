@@ -85,7 +85,13 @@
 	// http://<panel>/ als kleines Fenster; das reicht Befehle per postMessage an das Panel weiter.
 	const S = {
 		port: null, reader: null, writer: null, puffer: '', warteAuf: null, log: () => {}, beimTrennen: [],
-		art: '', fenster: null, adresse: '', kennwort: '', nr: 0, offeneAnfragen: {},
+		art: '', fenster: null, adresse: '', kennwort: '', nr: 0, offeneAnfragen: {}, beimVerbinden: [], panel: null,
+		// alle Karten der Seite teilen sich die Verbindung: nach dem Verbinden alle benachrichtigen
+		verbunden(info) { this.panel = info; this.beimVerbinden.forEach((f) => { try { f(info); } catch (e) { console.error(e); } }); },
+		beschreibung() {
+			const n = (this.panel && this.panel.cfg && this.panel.cfg.panel_name) || 'Panel';
+			return 'Verbunden mit ' + n + (this.art === 'wlan' ? ' per WLAN (' + this.adresse + ')' : ' per USB');
+		},
 		offen() { return this.art === 'wlan' ? !!(this.fenster && !this.fenster.closed) : !!this.writer; },
 		async oeffnen(vorhandenerPort) {
 			if (this.art === 'wlan' && this.offen()) return;
@@ -138,6 +144,7 @@
 			try { if (this.port) await this.port.close(); } catch {}
 			this.port = this.reader = this.writer = null;
 			this.art = '';
+			this.panel = null;
 			if (war) this.beimTrennen.forEach((f) => f());
 		},
 		async senden(obj, erwarte, timeout = 4000) {
@@ -199,6 +206,12 @@
 		}
 	};
 	window.addEventListener('message', (ev) => S.nachricht(ev));
+	window.addEventListener('pagehide', () => { try { if (S.fenster && !S.fenster.closed) S.fenster.close(); } catch {} });
+	// Verbindungsleiste: bleibt beim Scrollen oben sichtbar, „Trennen“ deutlich
+	window.kwLeiste = (leiste, trennKnopf) => {
+		if (leiste) Object.assign(leiste.style, { position: 'sticky', top: '0', zIndex: '20', background: 'var(--bs-body-bg, #fff)', padding: '.5rem 0', borderBottom: '1px solid var(--bs-border-color, #ddd)' });
+		if (trennKnopf) { trennKnopf.className = 'btn btn-danger btn-sm'; trennKnopf.innerHTML = '<i class="fas fa-unlink"></i> Verbindung trennen'; }
+	};
 	window.kwSeriell = S;  // für den Designer (designer.js)
 	// WLAN-Verbindung mit Abfrage des Kennworts, falls das Panel eines verlangt
 	async function wlanVerbinden(adresse) {
@@ -476,12 +489,7 @@
 				status('verbunden …', false);
 				info = await S.info();
 			}
-			q('verbinden', box).hidden = true;
-			if (q('wlan-box', box)) q('wlan-box', box).hidden = true;
-			q('trennen', box).hidden = false;
-			zeigeInfo(info);
-			if (adrFeld && info.ip && info.ip !== '0.0.0.0') adrFeld.value = info.ip;
-			status(S.art === 'wlan' ? 'verbunden per WLAN' : 'verbunden per USB', true);
+			S.verbunden(info);
 			wlanSuchen();
 		} catch (e) {
 			const g = q('geraet', box);
@@ -494,8 +502,18 @@
 	async function trennen() {
 		await S.schliessen();
 	}
+	S.beimVerbinden.push((info) => {
+		q('verbinden', box).hidden = true;
+		if (q('wlan-box', box)) q('wlan-box', box).hidden = true;
+		q('trennen', box).hidden = false;
+		zeigeInfo(info);
+		if (adrFeld && info.ip && info.ip !== '0.0.0.0') adrFeld.value = info.ip;
+		status(S.beschreibung(), true);
+	});
+	window.kwLeiste(q('verbinden', box).parentElement, q('trennen', box));
 	S.beimTrennen.push(() => {
 		status('nicht verbunden', false);
+		meldung('Verbindung getrennt.');
 		q('verbinden', box).hidden = false;
 		if (q('wlan-box', box)) q('wlan-box', box).hidden = false;
 		q('trennen', box).hidden = true;

@@ -15,7 +15,8 @@ static const char BRIDGE[] PROGMEM = R"HTML(<!DOCTYPE html>
 <style>body{font-family:system-ui,sans-serif;background:#111;color:#eee;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center}
 b{color:#4fc3f7}small{color:#999}</style></head>
 <body><div><h2>KiraWT32 <b id="n"></b></h2><p id="s">Warte auf die KeyLink-Seite …</p>
-<small>Dieses Fenster verbindet die KeyLink-Seite per WLAN mit dem Panel.<br>Einfach offen lassen, es schließt sich von selbst.</small></div>
+<small>Dieses Fenster verbindet die KeyLink-Seite per WLAN mit dem Panel.<br>Offen lassen, solange du arbeitest.</small>
+<p><button onclick="window.close()" style="margin-top:14px;padding:8px 18px;border:0;border-radius:6px;background:#e5484d;color:#fff;font-size:15px;cursor:pointer">Verbindung trennen</button></p></div>
 <script>
 const OK=[/^https:\/\/([a-z0-9-]+\.)?devsven\.de$/,/^https:\/\/kirakodo\.github\.io$/,/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const s=document.getElementById('s');let zahl=0;
