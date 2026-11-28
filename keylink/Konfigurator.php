@@ -127,7 +127,22 @@ echo kw_kopf();
 			<div class="col-lg-6"><fieldset class="border rounded p-3 h-100">
 				<legend class="float-none w-auto px-1 fs-6 fw-bold">Funktionen</legend>
 				<div class="form-check form-switch"><input class="form-check-input" name="popups" type="checkbox" id="kw-popups"><label class="form-check-label" for="kw-popups">Popups aus Home Assistant</label></div>
-				<div class="form-check form-switch mb-2"><input class="form-check-input" name="ota_auto" type="checkbox" id="kw-ota"><label class="form-check-label" for="kw-ota">Updates automatisch (GitHub Releases)</label></div>
+				<div class="form-check form-switch mb-2"><input class="form-check-input" name="ota_auto" type="checkbox" id="kw-ota"><label class="form-check-label" for="kw-ota">Updates automatisch installieren</label></div>
+				<div class="row g-2 mb-2" data-kw-wenn="ota_auto">
+					<div class="col-6"><label class="form-label">Nach Updates suchen</label>
+						<select class="form-select" name="update_stunden" data-zahl>
+							<option value="1">jede Stunde</option><option value="3">alle 3 Stunden</option><option value="6">alle 6 Stunden</option>
+							<option value="12">alle 12 Stunden</option><option value="24">einmal am Tag</option><option value="168">einmal pro Woche</option>
+						</select></div>
+				</div>
+				<div class="border rounded p-2 small mb-2">
+					<div>Installiert: <strong data-kw="upd-inst">–</strong> · Neueste: <strong data-kw="upd-neu">–</strong></div>
+					<div class="my-1" data-kw="upd-text"></div>
+					<div class="d-flex flex-wrap gap-2">
+						<button type="button" class="btn btn-sm btn-outline-secondary" data-kw="update-pruefen"><i class="fas fa-sync-alt"></i> Jetzt prüfen</button>
+						<button type="button" class="btn btn-sm btn-success" data-kw="update-jetzt" hidden><i class="fas fa-download"></i> Jetzt updaten</button>
+					</div>
+				</div>
 				<details class="small"><summary>Erweitert</summary>
 					<label class="form-label mt-2">Update-Quelle</label><input class="form-control mb-2" name="ota_url">
 					<label class="form-label">Zeitzone (POSIX)</label><input class="form-control" name="zeitzone">
@@ -163,7 +178,6 @@ echo kw_kopf();
 
 		<div class="d-flex flex-wrap gap-2 mt-3">
 			<button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Speichern</button>
-			<button type="button" class="btn btn-outline-secondary" data-kw="update">Nach Update suchen</button>
 			<button type="button" class="btn btn-outline-secondary" data-kw="layout">Dashboard neu laden</button>
 			<button type="button" class="btn btn-outline-secondary" data-kw="neustart">Neustart</button>
 			<button type="button" class="btn btn-outline-secondary" data-kw="backup"><i class="fas fa-file-download"></i> Backup speichern</button>

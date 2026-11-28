@@ -94,6 +94,7 @@ bool settings_apply_json(JsonObjectConst in) {
   if (in["nacht_helligkeit"].is<int>()) cfg.nightBright = clampU8(in["nacht_helligkeit"].as<int>(), 0, 100);
   if (in["schoner_sekunden"].is<int>()) cfg.saverSec = (uint16_t)constrain(in["schoner_sekunden"].as<int>(), 0, 7200);
   if (in["schoner_helligkeit"].is<int>()) cfg.saverBright = clampU8(in["schoner_helligkeit"].as<int>(), 0, 100);
+  if (in["update_stunden"].is<int>()) cfg.otaHours = clampU8(in["update_stunden"].as<int>(), 1, 168);
   if (in["schoner_aktiv"].is<bool>()) cfg.saverEnabled = in["schoner_aktiv"].as<bool>();
   if (in["popups"].is<bool>()) cfg.popups = in["popups"].as<bool>();
   if (in["ota_auto"].is<bool>()) cfg.otaAuto = in["ota_auto"].as<bool>();
@@ -129,6 +130,7 @@ static void toJson(JsonObject o, bool secrets) {
   o["nacht_bis"] = cfg.nightTo;
   o["nacht_helligkeit"] = cfg.nightBright;
   o["schoner_aktiv"] = cfg.saverEnabled;
+  o["update_stunden"] = cfg.otaHours;
   o["schoner_modus"] = cfg.saverMode;
   o["schoner_sekunden"] = cfg.saverSec;
   o["schoner_helligkeit"] = cfg.saverBright;

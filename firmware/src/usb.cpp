@@ -23,6 +23,7 @@ static void info() {
   d["layout"] = layout_loaded();
   d["layout_fehler"] = layout_error();
   d["ota"] = ota_status();
+  ota_to_json(d["update"].to<JsonObject>());
   d["mqtt"] = mqtt_ok();
   gpio_allowed(d["gpio_pins"].to<JsonArray>());
 #ifdef KW_VARIANTE
@@ -74,10 +75,15 @@ static void handle(const String &l) {
     out["typ"] = "ok";
     reply(out);
     restartAt = millis() + 300;
-  } else if (cmd == "update") {
+  } else if (cmd == "update") {  // installieren (prüft vorher)
     out["typ"] = "ok";
     reply(out);
     ota_check_now(true);
+  } else if (cmd == "update_pruefen") {
+    ota_check_sync();
+    out["typ"] = "update";
+    ota_to_json(out["update"].to<JsonObject>());
+    reply(out);
   } else if (cmd == "layout_neu") {
     layout_reload(true);
     out["typ"] = "ok";

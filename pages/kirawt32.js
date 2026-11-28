@@ -391,6 +391,7 @@
 			ssidListe.insertAdjacentHTML('afterbegin', `<option value="${esc(c.wlan_ssid)}">${esc(c.wlan_ssid)}</option>`);
 		if (c.wlan_ssid) ssidListe.value = c.wlan_ssid;
 		ssidAnders();
+		zeigeUpdate(d.update);
 		form.hidden = false;
 		sichtbar();
 	}
@@ -480,7 +481,52 @@
 		try { await S.senden({ cmd }, ['ok']); meldung(text, 'ok'); setTimeout(aktualisieren, warte); }
 		catch (err) { meldung(err.message, 'fehler'); }
 	};
-	knopf('update', befehl('update', 'Update-Prüfung gestartet. Ist eine neue Version da, wird sie installiert.', 8000));
+	// Updates: klar anzeigen, was installiert ist und was es Neues gibt
+	let updNeu = '';
+	const dauer = (min) => (min < 60 ? 'ca. ' + Math.max(1, min) + ' Minuten' : 'ca. ' + Math.round(min / 60) + ' Stunden');
+	function zeigeUpdate(u) {
+		if (!u || !q('upd-text', box)) return;
+		const inst = u.installiert || '–';
+		updNeu = u.neueste || updNeu;
+		q('upd-inst', box).textContent = inst;
+		q('upd-neu', box).textContent = updNeu || 'noch nicht geprüft';
+		const t = q('upd-text', box), jetzt = q('update-jetzt', box);
+		let text;
+		const neuer = u.verfuegbar || (updNeu && vergleich(updNeu, inst) > 0);
+		if (neuer) text = `<span class="text-success fw-semibold">Version ${esc(updNeu)} ist verfügbar.</span>`;
+		else if (updNeu) text = '✓ Du hast die neueste Version.';
+		else text = 'Noch nicht geprüft.';
+		if (u.status && /fehl|nicht erreichbar|ungültig/i.test(u.status)) text += `<br><span class="text-danger">${esc(u.status)}</span>`;
+		text += '<br><span class="text-muted">' + (u.automatisch
+			? (u.naechste_minuten > 0 ? 'Nächste automatische Prüfung in ' + dauer(u.naechste_minuten) + '.' : 'Automatische Prüfung läuft in Kürze.') + ' Neue Versionen werden dann ohne Nachfrage installiert.'
+			: 'Automatische Updates sind aus. Updates nur mit „Jetzt updaten“.') + '</span>';
+		t.innerHTML = text;
+		jetzt.hidden = !neuer;
+		if (neuer) jetzt.innerHTML = '<i class="fas fa-download"></i> Jetzt auf ' + esc(updNeu) + ' updaten';
+	}
+	function vergleich(a, b) {
+		const x = String(a).split(/[.-]/).map((n) => parseInt(n, 10) || 0), y = String(b).split(/[.-]/).map((n) => parseInt(n, 10) || 0);
+		for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1;
+		return String(a).includes('-') === String(b).includes('-') ? 0 : String(a).includes('-') ? -1 : 1;
+	}
+	// neueste Version auch direkt aus dem Release-Spiegel lesen (falls das Panel noch nicht geprüft hat)
+	manifest().then((m) => { if (m && m.version && !updNeu) updNeu = m.version; }).catch(() => {});
+	knopf('update-pruefen', async () => {
+		const b = q('update-pruefen', box);
+		b.disabled = true;
+		q('upd-text', box).textContent = 'Frage GitHub nach der neuesten Version …';
+		try { const r = await S.senden({ cmd: 'update_pruefen' }, ['update'], 20000); zeigeUpdate(r.update); }
+		catch (err) { q('upd-text', box).textContent = err.message; }
+		b.disabled = false;
+	});
+	knopf('update-jetzt', async () => {
+		try {
+			await S.senden({ cmd: 'update' }, ['ok']);
+			q('update-jetzt', box).hidden = true;
+			q('upd-text', box).innerHTML = '<span class="fw-semibold">Update auf ' + esc(updNeu) + ' wird installiert.</span> Das Panel zeigt den Fortschritt und startet danach neu (ca. 1–2 Minuten). Bitte nicht ausstecken.';
+			setTimeout(aktualisieren, 120000);
+		} catch (err) { meldung(err.message, 'fehler'); }
+	});
 	knopf('layout', befehl('layout_neu', 'Dashboard wird neu geladen.', 3000));
 	knopf('neustart', befehl('neustart', 'Panel startet neu …', 8000));
 	knopf('reset', async () => {

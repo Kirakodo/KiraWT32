@@ -10,8 +10,32 @@ static uint32_t lastCheck = 0;
 static bool firstDone = false;
 static bool pending = false, pendingInstall = false;
 static String status = "noch nicht geprüft";
+static String latest;           // neueste Version laut Quelle
+static bool available = false;  // neuer als installiert
+static bool checkedOnce = false;
 
+static void check(bool install);
 String ota_status() { return status; }
+
+void ota_to_json(JsonObject o) {
+  o["installiert"] = kw_version();
+  o["neueste"] = latest;
+  o["verfuegbar"] = available;
+  o["geprueft"] = checkedOnce;
+  o["status"] = status;
+  o["automatisch"] = cfg.otaAuto;
+  o["intervall_stunden"] = cfg.otaHours;
+  // Minuten bis zur nächsten automatischen Prüfung
+  uint32_t now = millis();
+  uint32_t next = !firstDone ? (now < 60000 ? 60000 - now : 0) : (uint32_t)cfg.otaHours * 3600000UL - min((uint32_t)(now - lastCheck), (uint32_t)cfg.otaHours * 3600000UL);
+  o["naechste_minuten"] = cfg.otaAuto ? (int)((next + 59999) / 60000) : -1;
+}
+
+// Sofort prüfen (blockiert einige Sekunden), ohne zu installieren
+void ota_check_sync() {
+  check(false);
+  lastCheck = millis();
+}
 
 #ifndef KW_VARIANTE
 #define KW_VARIANTE "4mb"
@@ -73,7 +97,10 @@ static void check(bool install) {
     bin = m["ota"] | "";
   }
   if (!ver.length() || !bin.length()) { status = "Kein Update im Release gefunden"; return; }
-  if (cmpVer(ver, kw_version()) <= 0) { status = "aktuell (" + String(kw_version()) + ")"; return; }
+  latest = ver;
+  checkedOnce = true;
+  available = cmpVer(ver, kw_version()) > 0;
+  if (!available) { status = "aktuell (" + String(kw_version()) + ")"; return; }
   status = "Update verfügbar: " + ver;
   if (!install) return;
   String url = bin.startsWith("http") ? bin : cfg.otaUrl.substring(0, cfg.otaUrl.lastIndexOf('/') + 1) + bin;
@@ -108,8 +135,8 @@ void ota_loop() {
     return;
   }
   if (!cfg.otaAuto || !net_ok()) return;
-  // Erste Prüfung 60 s nach dem Start, danach alle 6 Stunden; nur wenn niemand bedient
-  if ((!firstDone && now > 60000) || (firstDone && now - lastCheck > 6UL * 3600 * 1000)) {
+  // Erste Prüfung 60 s nach dem Start, danach alle cfg.otaHours Stunden; nur wenn niemand bedient
+  if ((!firstDone && now > 60000) || (firstDone && now - lastCheck > (uint32_t)cfg.otaHours * 3600000UL)) {
     if (board_idle_ms() < 30000) return;
     firstDone = true;
     lastCheck = now;

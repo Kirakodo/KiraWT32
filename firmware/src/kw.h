@@ -76,6 +76,7 @@ struct Settings {
   uint8_t nightBright = 15;
   String saverMode = "uhr"; // uhr | haus | dunkel | schwarz
   bool saverEnabled = true;
+  uint8_t otaHours = 6;   // automatische Update-Prüfung alle n Stunden
   uint16_t saverSec = 120;  // 0 = nie
   uint8_t saverBright = 10;
   bool popups = true;
@@ -234,6 +235,8 @@ void ota_init();
 void ota_loop();
 void ota_check_now(bool install);
 String ota_status();
+void ota_to_json(JsonObject o);
+void ota_check_sync();
 
 // ---------------- Zertifikate ----------------
 extern const char KW_ROOT_CA[];
