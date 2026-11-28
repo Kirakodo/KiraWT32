@@ -533,6 +533,11 @@
 		q('verbinden', box).hidden = false;
 		if (q('wlan-box', box)) q('wlan-box', box).hidden = false;
 		q('trennen', box).hidden = true;
+		// zurück in den Ausgangszustand: nur der Verbinden-Bereich ist sichtbar
+		q('geraet', box).hidden = true;
+		q('geraet', box).innerHTML = '';
+		form.hidden = true;
+		form.reset();
 	});
 	S.log = log;
 
