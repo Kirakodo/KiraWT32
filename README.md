@@ -1,36 +1,232 @@
 # KiraWT32
 
-Eigene Firmware für das **WT32-SC01** (ESP32-WROVER-B, 4 MB Flash, 8 MB PSRAM, ST7796 320×480, FT6336U Touch) als
-**Home-Assistant-Panel**. Das Layout liegt als JSON-Datei in Home Assistant und lässt sich ohne Neu-Flashen ändern.
+Eigene Firmware für das **WT32-SC01** (ESP32, 4 oder 16 MB Flash, 8 MB PSRAM, ST7796 320×480, FT6336U Touch) als
+**Home-Assistant-Panel**. Das Panel zeigt ein ganz normales HA-Dashboard. Änderungen am Dashboard erscheinen sofort,
+ohne Neu-Flashen.
 
-- Installieren und einrichten im Browser: **https://devsven.de/Key/WT32**
-- Verbindung zu HA über die WebSocket-API (Langzeit-Token), keine Automationen nötig
-- Elemente: Licht (Helligkeit, Farbe, Farbtemperatur), Schalter, Sensor, Thermostat, Rollo, Mediaplayer,
-  Kamera-Standbild, Alarmanlage, Wetter, Uhr, Szene/Skript, beliebiger Dienst, Seitenwechsel, Text
-- Mehrere Seiten (Tabs oder Wischen), mehrere Panels mit eigenem Layout
-- Design hell/dunkel/automatisch (nach `sun.sun`), Nachtdimmung, Bildschirmschoner, PIN-Sperre
-- Popups und Befehle aus HA über das Ereignis `kirawt32_befehl`
-- Automatische Updates über GitHub Pages
+**Installieren und einrichten im Browser (Chrome/Edge, USB): https://devsven.de/Key/WT32**
+
+## Funktionen
+
+- **Normale HA-Dashboards**: Adresse = Panel-Name, z. B. `http://homeassistant.local:8123/kirawt32-panel1`.
+  Der Panel-Name ist auch der Gerätename im Router.
+- **Fast alle Standardkarten** (Tabelle unten), Markdown-Vorlagen rechnet HA aus, Diagramme aus Verlauf und Statistik.
+- **Verbindung** über die HA-WebSocket-API mit Langzeit-Token, keine Automationen oder Add-ons nötig.
+- **Anzeige**: hell/dunkel/automatisch (nach `sun.sun`), Nachtdimmung, Bildschirmschoner (Uhr, springendes Haus,
+  Abdunkeln, Display aus), PIN-Sperre, Rücksprung zur Startseite.
+- **Befehle aus HA** über das Ereignis `kirawt32_befehl` (Popup, Seite, Helligkeit, Sperren, Wecken, Ausgänge …).
+- **MQTT** (optional): Panel erscheint als Gerät in HA mit Helligkeit, Display, Seite, Neustart, Update, WLAN-Signal …
+- **Anschlüsse (GPIO)**: freie Pins als Eingang, Relais-Ausgang, PWM oder Analog.
+- **Updates** automatisch aus GitHub Releases (Intervall einstellbar) oder per „Jetzt updaten“.
+- **Backup**: alle Einstellungen als Datei sichern und wieder einspielen (Loader und Konfigurator).
+- Alles wird im Browser per USB eingestellt (Konfigurator), auf dem Gerät gibt es keine Einstellseite.
+
+## Installation
+
+1. Panel per USB an den PC, https://devsven.de/Key/WT32 in Chrome oder Edge öffnen.
+2. **Loader**: „Gerät prüfen“ erkennt Chip und Flash und wählt die passende Variante (4 MB oder 16 MB), dann „Installieren“.
+   Ohne „Einstellungen löschen“ bleiben WLAN, Token usw. erhalten.
+3. **Panel einrichten**: verbinden, WLAN aus der Liste wählen, HA-Adresse, Langzeit-Token und Panel-Name eintragen, speichern.
+4. In HA ein Dashboard mit der Adresse = Panel-Name anlegen (siehe unten).
+
+## Dashboard in Home Assistant
+
+1. *Einstellungen → Dashboards → Dashboard hinzufügen → Neues Dashboard von Grund auf*.
+2. Adresse (Teil nach `:8123/`) = Panel-Name. Sonst im Konfigurator bei „Dashboard-Pfad“ eintragen
+   (`lovelace` = Standard-Übersicht).
+3. Jede Ansicht wird eine Seite auf dem Panel. Automatisch erzeugte Dashboards gehen nicht: *Dashboard bearbeiten →
+   Kontrolle übernehmen*.
+
+### Unterstützte Karten
+
+| Karte in HA | auf dem Panel |
+| --- | --- |
+| Kachel, Schaltfläche, Entität, Licht | Kachel je nach Gerät, Tipp-Aktionen „Aktion ausführen“ und „Navigieren“ |
+| Entitäten, Glance, Entitäten-Filter | je Entität eine Kachel, Kopf-/Fußzeile inklusive |
+| Markdown | Text, Vorlagen (`{{ states('sensor.x') }}`, `{{ user }}`) rechnet HA aus |
+| Anzeige (Gauge) | Rundanzeige mit Farbstufen |
+| Verlaufs-/Statistikdiagramm, Sensor mit Graph | Liniendiagramm, bis 4 Linien |
+| Thermostat, Mediensteuerung, Alarmanlage, Wetter, Uhr | eigene Kacheln |
+| Bild, Bild-Entität, Bild-Glance, Kamera | Bild (JPG/PNG aus HA) bzw. Kamerabild |
+| Bild-Elemente | Grundriss mit antippbaren Punkten |
+| Überschrift, Stapel, Raster, Bedingt, Abschnitte, Badges, Sichtbarkeit | übernommen, Bedingungen live |
+| Kalender, Aufgabenliste, Karte, Logbuch, Pflanze | als Kacheln |
+| Eigene Karten (HACS), z. B. NeonPlan 3D | brauchen einen Browser: enthaltene Geräte als Kacheln |
+| Webseite, Energie-Karten | nicht möglich, Hinweis auf dem Panel |
+
+### Designvorschläge
+
+- Eigenes Dashboard je Panel, in der Seitenleiste ausblenden.
+- Ansicht „Abschnitte“ mit `max_columns: 1`. Breite je Karte über `grid_options.columns`: 6 = halbe, 12 = volle Breite.
+- Höchstens 6–8 Kacheln pro Ansicht (hochkant 2 Spalten, quer 3). Lieber eine Ansicht pro Raum oder Thema.
+- Kurze Namen (bis ca. 14 Zeichen).
+- Startseite mit Uhr, Wetter und den 4 wichtigsten Schaltern, im Konfigurator „Zur Startseite nach Sek.“ setzen.
+- Sichtbarkeit nutzen: z. B. „Fenster offen“ nur zeigen, wenn es offen ist.
+- Bilder klein halten (JPG höchstens 480 × 320), z. B. Grundriss in `/config/www/` für eine Bild-Elemente-Karte.
+- Schaltfläche mit Tipp-Aktion „Navigieren“ springt zu einer anderen Ansicht.
+
+Beispiele (in HA: *Dashboard bearbeiten → Ansicht hinzufügen → ⋮ → Im YAML-Editor bearbeiten*):
+
+<details><summary>Startseite</summary>
+
+```yaml
+# Ansicht „Start“: Begrüßung, Uhr, Wetter, wichtigste Schalter
+title: Start
+path: start
+type: sections
+max_columns: 1
+header:
+  card:
+    type: markdown
+    text_only: true
+    content: "## Hallo {{ user }}"
+sections:
+  - cards:
+      - type: clock
+      - type: weather-forecast
+        entity: weather.forecast_home
+        grid_options:
+          columns: 12
+      - type: tile
+        entity: light.wohnzimmer
+        name: Wohnzimmer
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: light.kueche
+        name: Küche
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: switch.kaffeemaschine
+        name: Kaffee
+        grid_options:
+          columns: 6
+      - type: button
+        name: Klima
+        icon: mdi:thermometer
+        tap_action:
+          action: navigate
+          navigation_path: /kirawt32-panel1/klima
+        grid_options:
+          columns: 6
+```
+
+</details>
+
+<details><summary>Raum mit Klima</summary>
+
+```yaml
+# Ansicht „Klima“: Thermostat, Rollo, Verlauf, Fenster nur wenn offen
+title: Klima
+path: klima
+type: sections
+max_columns: 1
+sections:
+  - cards:
+      - type: heading
+        heading: Wohnzimmer
+      - type: thermostat
+        entity: climate.wohnzimmer
+      - type: tile
+        entity: cover.wohnzimmer
+        name: Rollo
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.wohnzimmer_luftfeuchtigkeit
+        name: Feuchte
+        grid_options:
+          columns: 6
+      - type: history-graph
+        title: Temperatur 24 h
+        hours_to_show: 24
+        entities:
+          - sensor.wohnzimmer_temperatur
+          - sensor.aussentemperatur
+      - type: tile
+        entity: binary_sensor.fenster_wohnzimmer
+        name: Fenster offen!
+        visibility:
+          - condition: state
+            entity: binary_sensor.fenster_wohnzimmer
+            state: "on"
+```
+
+</details>
+
+<details><summary>Energie und Sicherheit</summary>
+
+```yaml
+# Ansicht „Energie“: Gauge mit Farbstufen, Verlauf, Kamera
+title: Haus
+path: haus
+type: sections
+max_columns: 1
+sections:
+  - cards:
+      - type: gauge
+        entity: sensor.hausverbrauch
+        name: Verbrauch
+        min: 0
+        max: 5000
+        severity:
+          green: 0
+          yellow: 2000
+          red: 3500
+        grid_options:
+          columns: 6
+      - type: gauge
+        entity: sensor.pv_leistung
+        name: PV
+        min: 0
+        max: 8000
+        grid_options:
+          columns: 6
+      - type: statistics-graph
+        title: Strom 7 Tage
+        days_to_show: 7
+        entities:
+          - sensor.hausverbrauch_energie
+      - type: picture-entity
+        entity: camera.haustuer
+        name: Haustür
+      - type: alarm-panel
+        entity: alarm_control_panel.haus
+```
+
+</details>
+
+## Befehle aus Home Assistant
+
+Ereignis `kirawt32_befehl`, Feld `panel` weglassen = alle Panels.
+
+| aktion | Felder |
+| --- | --- |
+| `popup` | `titel`, `text`, `dauer` (s, 0 = bis OK) |
+| `seite` | `seite` (0 = erste) |
+| `helligkeit` | `wert` 5–100 |
+| `neu_laden` | Dashboard neu laden |
+| `sperren` / `wecken` / `schlafen` | PIN-Sperre, Bildschirmschoner aus / an |
+| `ausgang` / `pwm` | `pin`, `wert` (0/1 bzw. 0–100 %) |
+| `update` / `neustart` | Update von GitHub / Neustart |
+
+Eingänge lösen `kirawt32_eingang` aus (`panel`, `pin`, `name`, `wert`).
+
+## Updates
+
+- Automatisch: 60 s nach dem Start, danach im eingestellten Intervall (Standard 6 h), nur wenn niemand bedient.
+- Manuell: Konfigurator → Funktionen → „Jetzt prüfen“ / „Jetzt updaten“, oder Befehl `update`.
+- Neue Version veröffentlichen: Nummer in `VERSION` erhöhen und nach `main` pushen. GitHub Actions baut beide
+  Varianten und legt ein Release `v<VERSION>` an. Ohne neue Nummer wird nur gebaut, nicht veröffentlicht.
 
 ## Ordner
 
 | Ordner | Inhalt |
 | --- | --- |
-| `firmware/` | PlatformIO-Projekt (Arduino, LVGL 9, LovyanGFX, ArduinoJson, WebSockets) |
+| `firmware/` | PlatformIO-Projekt (Arduino, LVGL 9, LovyanGFX, ArduinoJson, WebSockets, PubSubClient); Umgebungen `wt32-sc01` (4 MB) und `wt32-sc01-16mb` |
 | `keylink/` | KeyLink-Karten für devsven.de (`SUBPAGES/keylink/WT32/`): Loader, Konfigurator, Layout |
-| `pages/` | Wird mit der Firmware auf GitHub Pages veröffentlicht: Installer (ESP Web Tools), Skript, Stil |
-| `tools/` | `package.sh` (Ordner für Pages und devsven.de bauen), `gen_fonts.sh` (Schriften) |
+| `pages/` | GitHub Pages: Skript, Stil, Installer (esptool-js); Firmware wird aus dem neuesten Release gespiegelt |
+| `tools/` | `package.sh` (Release-Dateien, Pages, KeyLink), `gen_fonts.sh` (Schriften) |
 
-## Bauen und Veröffentlichen
-
-Jeder Push nach `main` baut die Firmware und veröffentlicht sie auf GitHub Pages:
-`https://kirakodo.github.io/KiraWT32/firmware/manifest.json`. Der Loader auf devsven.de und die
-automatischen Updates holen die Firmware von dort. Auf devsven.de liegen nur die PHP-Karten aus `keylink/`.
-
-Panels mit „Updates automatisch“ installieren eine neue Version nur, wenn die Nummer in `VERSION` steigt.
-
-Lokal: `cd firmware && pio run -t upload`.
-
-## Layout
-
-Siehe Bereich „Layout“ auf der KeyLink-Seite (`keylink/Layout.php`).
+Lokal bauen: `cd firmware && pio run -e wt32-sc01` (bzw. `-e wt32-sc01-16mb`).

@@ -22,6 +22,18 @@
 		document.querySelectorAll('[data-kw-panelname]').forEach((e) => (e.textContent = panelName));
 	};
 
+	// Kopier-Knöpfe für Beispiele (data-kw-kopiere="id des pre")
+	document.querySelectorAll('[data-kw-kopiere]').forEach((b) => {
+		b.onclick = async () => {
+			const el = document.getElementById(b.dataset.kwKopiere);
+			if (!el) return;
+			await navigator.clipboard.writeText(el.textContent);
+			const alt = b.innerHTML;
+			b.textContent = 'Kopiert ✓';
+			setTimeout(() => (b.innerHTML = alt), 2000);
+		};
+	});
+
 	// ---------------- Layout: Beispiel ----------------
 	const beispiel = {
 		navigation: 'tabs',
