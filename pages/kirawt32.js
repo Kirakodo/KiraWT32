@@ -411,6 +411,7 @@
 			ssidListe.insertAdjacentHTML('afterbegin', `<option value="${esc(c.wlan_ssid)}">${esc(c.wlan_ssid)}</option>`);
 		if (c.wlan_ssid) ssidListe.value = c.wlan_ssid;
 		ssidAnders();
+		vorbelegen();
 		zeigeUpdate(d.update);
 		form.hidden = false;
 		sichtbar();
@@ -418,6 +419,28 @@
 
 	async function aktualisieren() {
 		try { zeigeInfo(await S.senden({ cmd: 'info' }, ['info'])); } catch {}
+	}
+
+	// Leere Felder mit üblichen Standardwerten vorausfüllen (werden erst beim Speichern übernommen)
+	const STANDARD = {
+		ha_url: 'http://homeassistant.local:8123',
+		mqtt_port: '1883',
+		mqtt_benutzer: 'mqtt-panel',
+		nacht_von: '22:00',
+		nacht_bis: '06:30',
+		zeitzone: 'CET-1CEST,M3.5.0,M10.5.0/3',
+		ota_url: 'https://api.github.com/repos/Kirakodo/KiraWT32/releases/latest',
+		layout_pfad: '/local/kirawt32/{panel}.json'
+	};
+	function vorbelegen() {
+		for (const [n, v] of Object.entries(STANDARD)) {
+			const f = form.elements[n];
+			if (f && (!f.value.trim() || f.value === '0')) f.value = v;
+		}
+		if (!form.mqtt_host.value.trim()) {
+			try { form.mqtt_host.value = new URL(form.ha_url.value.trim()).hostname; } catch { /* egal */ }
+		}
+		if (!form.panel_name.value.trim()) form.panel_name.value = 'kirawt32-panel1';
 	}
 
 	// Pflichtfelder prüfen: zum ersten fehlenden Feld springen und es blinken lassen
