@@ -30,6 +30,7 @@ Beides steckt in derselben Firmware, umschalten geht jederzeit im Konfigurator.
 
 1. Panel per USB an den PC, https://devsven.de/Key/WT32 in Chrome oder Edge öffnen.
 2. **Loader**: „Gerät prüfen“ erkennt Chip und Flash und wählt die passende Variante (4 MB oder 16 MB), dann „Installieren“.
+   Unter „Version“ lässt sich auch eine ältere Version wählen oder eine eigene/fremde Firmware-Datei (.bin, z. B. Tasmota, ESPHome) hochladen. Die Startadresse wird erkannt (Komplettabbild 0x0, App 0x10000).
    Ohne „Einstellungen löschen“ bleiben WLAN, Token usw. erhalten.
 3. **Panel einrichten**: verbinden, WLAN aus der Liste wählen, HA-Adresse, Langzeit-Token und Panel-Name eintragen, speichern.
 4. In HA ein Dashboard mit der Adresse = Panel-Name anlegen (siehe unten).

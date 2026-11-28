@@ -302,6 +302,100 @@
 		};
 		const HERSTELLER = { 0xc8: 'GigaDevice', 0xef: 'Winbond', 0x20: 'XMC', 0x68: 'Boya', 0x5e: 'Zbit', 0x0b: 'XTX', 0x1c: 'EON', 0x9d: 'ISSI', 0xc2: 'Macronix' };
 		let port = null, transport = null, loader = null, m = null, flashMb = 0, empfohlen = null;
+		let basis = FW, neueste = null;  // basis = Ordner der gewählten Version
+		const vergleich = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+
+		// Versionsauswahl und eigene Firmware: Bedienelemente werden hier eingefügt (keine Änderung an Loader.php nötig)
+		const geprueftBox = el('geprueft');
+		const varRow = el('variante').closest ? el('variante').closest('.row') : null;
+		const wahl = document.createElement('div');
+		wahl.innerHTML = `<div class="row g-2 align-items-end mb-2">
+			<div class="col-sm-6 col-lg-4"><label class="form-label fw-semibold" for="kw-version">Version</label>
+			<select class="form-select" id="kw-version" data-kw="version-wahl"></select></div>
+			<div class="col-sm-6 col-lg-8 small text-muted" data-kw="version-hinweis"></div></div>
+			<div class="border rounded p-3 mb-3" data-kw="eigen-box" hidden>
+			<div class="fw-semibold mb-1">Eigene Firmware-Datei (.bin)</div>
+			<p class="small text-muted mb-2">Z. B. Tasmota, ESPHome, openHASP oder ein eigener Build. Wird ohne Prüfung geschrieben – nur Dateien für den ESP32 (WT32-SC01) verwenden. Zurück zu KiraWT32 geht jederzeit mit „Einstellungen löschen“.</p>
+			<input type="file" class="form-control mb-2" accept=".bin,application/octet-stream" data-kw="eigen-datei">
+			<div class="row g-2 align-items-end"><div class="col-sm-6 col-lg-4"><label class="form-label" for="kw-adresse">Startadresse</label>
+			<select class="form-select" id="kw-adresse" data-kw="eigen-adresse">
+			<option value="auto">automatisch erkennen</option>
+			<option value="0">0x0 – Komplettes Abbild (factory/full)</option>
+			<option value="65536">0x10000 – Nur App (ota/firmware.bin)</option>
+			<option value="4096">0x1000 – Bootloader</option></select></div>
+			<div class="col-sm-6 col-lg-8 small" data-kw="eigen-info"></div></div></div>`;
+		const scanRow = q('scan', lbox);
+		if (geprueftBox && scanRow && scanRow.parentElement === geprueftBox) scanRow.after(wahl);
+		else if (geprueftBox && varRow) varRow.before(wahl);
+		const vWahl = q('version-wahl', wahl), vHinweis = q('version-hinweis', wahl), eigenBox = q('eigen-box', wahl),
+			eigenDatei = q('eigen-datei', wahl), eigenAdr = q('eigen-adresse', wahl), eigenInfo = q('eigen-info', wahl);
+		const artBox = lbox.querySelector('input[name="kw-betriebsart"]') ? lbox.querySelector('input[name="kw-betriebsart"]').closest('.row') : null;
+		const istEigen = () => vWahl.value === 'eigen';
+		let eigenDaten = null;
+		const erkannteAdresse = (d) => {
+			if (!d || d.length < 0x1001) return 0x10000;
+			if (d[0] === 0xe9 && d.length < 0x1000 * 16) return 0x1000;  // nur Bootloader (klein)
+			if (d[0] === 0xe9) return 0x10000;                              // App-Abbild
+			if (d[0x1000] === 0xe9) return 0;                                // Komplettabbild mit Bootloader bei 0x1000
+			return 0x10000;
+		};
+		const eigenZeigen = () => {
+			if (!eigenDaten) { eigenInfo.textContent = ''; return; }
+			const auto = erkannteAdresse(eigenDaten);
+			const adr = eigenAdr.value === 'auto' ? auto : +eigenAdr.value;
+			const zuGross = flashMb && adr + eigenDaten.length > flashMb * 1024 * 1024;
+			eigenInfo.innerHTML = esc(eigenDatei.files[0].name) + ' · ' + Math.round(eigenDaten.length / 1024) + ' KB · schreibt ab <strong>0x' + adr.toString(16) + '</strong>' +
+				(eigenAdr.value === 'auto' ? ' (erkannt)' : '') +
+				(eigenDaten[0] !== 0xe9 && eigenDaten[0x1000] !== 0xe9 ? '<br><span class="text-danger">Sieht nicht wie eine ESP32-Firmware aus.</span>' : '') +
+				(zuGross ? '<br><span class="text-danger">Datei passt nicht in den Flash (' + flashMb + ' MB).</span>' : '') +
+				(adr === 0x10000 ? '<br><span class="text-muted">Nur App: Bootloader und Partitionen bleiben. Passt nur, wenn die Partitionen zur Datei passen – sonst lieber ein Komplettabbild nehmen.</span>' : '');
+		};
+		eigenDatei.onchange = async () => { eigenDaten = eigenDatei.files[0] ? new Uint8Array(await eigenDatei.files[0].arrayBuffer()) : null; eigenZeigen(); };
+		eigenAdr.onchange = eigenZeigen;
+		function variantenFuellen() {
+			// größte Variante, die in den Flash passt
+			const passend = varianten().filter((v) => !flashMb || v.flash_mb <= flashMb).sort((x, y) => y.flash_mb - x.flash_mb);
+			const sel = el('variante');
+			sel.innerHTML = varianten().map((v) => `<option value="${v.id}"${flashMb && v.flash_mb > flashMb ? ' disabled' : ''}>${esc(v.name)}${passend[0] && passend[0].id === v.id ? ' (empfohlen)' : ''}</option>`).join('');
+			empfohlen = passend[0] ? passend[0].id : null;
+			if (empfohlen) sel.value = empfohlen;
+			return passend[0];
+		}
+		async function versionenFuellen() {
+			let liste = [];
+			try { liste = await fetch(FW + 'versionen.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])); } catch {}
+			neueste = m.version;
+			if (!liste.some((x) => x.version === m.version)) liste.unshift({ version: m.version });
+			vWahl.innerHTML = liste.map((x) => `<option value="${esc(x.version)}">${esc(x.version)}${x.version === neueste ? ' (neueste)' : ''}${x.datum ? ' · ' + esc(x.datum.split('-').reverse().join('.')) : ''}</option>`).join('') +
+				'<option value="eigen">Eigene Datei (.bin) hochladen …</option>';
+			vWahl.value = neueste;
+			basis = FW;
+			versionAnzeigen();
+		}
+		function versionAnzeigen() {
+			const eigen = istEigen();
+			eigenBox.hidden = !eigen;
+			if (varRow) varRow.hidden = eigen;
+			const ohneArt = eigen || (m && vergleich(m.version, '0.7.0') < 0);
+			if (artBox) [artBox.previousElementSibling, artBox, artBox.nextElementSibling].forEach((x) => { if (x && x !== wahl) x.hidden = ohneArt; });
+			if (eigen) { vHinweis.textContent = 'Fremde Firmware: Betriebsart und Konfigurator gelten dann nicht.'; eigenZeigen(); return; }
+			vHinweis.textContent = m.version === neueste ? '' : vergleich(m.version, neueste) < 0
+				? 'Ältere Version. Wenn das Panel danach nicht richtig startet: nochmal mit „Einstellungen löschen“ installieren.' + (vergleich(m.version, '0.7.0') < 0 ? ' Diese Version kennt nur den Home-Assistant-Betrieb.' : '') + ' Achtung: Mit „Updates automatisch“ holt sich das Panel später wieder die neueste Version.'
+				: '';
+		}
+		vWahl.onchange = async () => {
+			if (istEigen()) { versionAnzeigen(); return; }
+			const ver = vWahl.value;
+			basis = ver === neueste ? FW : FW + 'v/' + ver + '/';
+			try {
+				vWahl.disabled = true;
+				m = await fetch(basis + 'manifest.json', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('Version ' + ver + ' nicht gefunden'); return r.json(); });
+				variantenFuellen();
+				zeige('Version ' + m.version + ' ausgewählt.', 0);
+			} catch (e) { fehler(e); }
+			vWahl.disabled = false;
+			versionAnzeigen();
+		};
 
 		const varianten = () => m.varianten || [{ id: '4mb', name: '4 MB Flash', flash_mb: 4, teile: m.teile, komplett: m.komplett }];
 		async function schliessen() {
@@ -345,12 +439,8 @@
 					['Chip', chip], ['Merkmale', merkmale.join(', ')], ['Flash', (groesse || 'unbekannt') + ' (' + herst + ')'],
 					['Quarz', quarz + ' MHz'], ['MAC', mac], ['PSRAM', 'erkennt die Firmware selbst']
 				].map(([k, v]) => karte(k, v)).join('');
-				// größte Variante, die in den Flash passt
-				const passend = varianten().filter((v) => !flashMb || v.flash_mb <= flashMb).sort((x, y) => y.flash_mb - x.flash_mb);
-				const sel = el('variante');
-				sel.innerHTML = varianten().map((v) => `<option value="${v.id}"${flashMb && v.flash_mb > flashMb ? ' disabled' : ''}>${esc(v.name)}${passend[0] && passend[0].id === v.id ? ' (empfohlen)' : ''}</option>`).join('');
-				empfohlen = passend[0] ? passend[0].id : null;
-				if (empfohlen) sel.value = empfohlen;
+				const passend = [variantenFuellen()];
+				await versionenFuellen();
 				el('geprueft').hidden = false;
 				el('pruefen').disabled = false;
 				zeige('Gerät erkannt. Firmware ' + m.version + ', Variante „' + (passend[0] ? passend[0].name : '?') + '“ ausgewählt.', 0);
@@ -365,12 +455,30 @@
 			const knopf = el('installieren');
 			knopf.disabled = el('abbrechen').disabled = true;
 			try {
+				if (istEigen()) {  // fremde/eigene Firmware: eine Datei, ohne Betriebsart
+					if (!eigenDaten) throw new Error('Bitte zuerst eine .bin-Datei wählen.');
+					const adr = eigenAdr.value === 'auto' ? erkannteAdresse(eigenDaten) : +eigenAdr.value;
+					if (flashMb && adr + eigenDaten.length > flashMb * 1024 * 1024) throw new Error('Die Datei passt nicht in den Flash.');
+					const loeschen = el('loeschen').checked;
+					const name = eigenDatei.files[0].name;
+					zeige((loeschen ? 'Lösche Speicher und installiere ' : 'Installiere ') + name + ' …', 0);
+					await loader.writeFlash({
+						fileArray: [{ data: eigenDaten, address: adr }], flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep',
+						eraseAll: loeschen, compress: true,
+						reportProgress: (i, geschrieben, total) => zeige('Installiere ' + name + ' …', 100 * geschrieben / total)
+					});
+					await loader.after('hard_reset');
+					zeige('Fertig ✓ ' + name + ' ist ab 0x' + adr.toString(16) + ' installiert. Das Panel startet neu.', 100, 'ok');
+					knopf.disabled = el('abbrechen').disabled = false;
+					await schliessen();
+					return;
+				}
 				const v = varianten().find((x) => x.id === (el('variante').value || empfohlen)) || varianten()[0];
 				const loeschen = el('loeschen').checked;
 				const teile = loeschen ? [v.komplett] : v.teile;
 				zeige('Lade Firmware ' + m.version + ' (' + v.name + ') …', 0);
 				const dateien = await Promise.all(teile.map(async (t) => {
-					const r = await fetch(FW + t.datei, { cache: 'no-store' });
+					const r = await fetch(basis + t.datei, { cache: 'no-store' });
 					if (!r.ok) throw new Error('Datei ' + t.datei + ' nicht gefunden (' + r.status + ')');
 					return { data: new Uint8Array(await r.arrayBuffer()), address: t.adresse };
 				}));
@@ -388,7 +496,7 @@
 				await loader.after('hard_reset');
 				// Betriebsart setzen (gleiche Firmware, nur Einstellung „modus“)
 				const artEl = lbox.querySelector('input[name="kw-betriebsart"]:checked');
-				const art = artEl ? artEl.value : '';
+				const art = artEl && vergleich(m.version, '0.7.0') >= 0 ? artEl.value : '';
 				let artText = '';
 				if (art) {
 					zeige('Installiert. Stelle Betriebsart „' + (art === 'ha' ? 'Home Assistant' : 'Standard (ohne HA)') + '“ ein …', 100);

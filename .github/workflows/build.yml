@@ -79,6 +79,22 @@ jobs:
             cp dist/release/* dist/pages/firmware/
           fi
           ls -la dist/pages/firmware
+          # Alle Releases für die Versionsauswahl im Loader: firmware/v/<version>/ + firmware/versionen.json
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
+            --jq '[.[] | select(.draft|not) | select(.prerelease|not) | {version: (.tag_name|ltrimstr("v")), tag: .tag_name, datum: .published_at[0:10]}]' > /tmp/rel.json
+          python3 - <<'PY'
+          import json, subprocess, os
+          rel = json.load(open('/tmp/rel.json'))
+          ok = []
+          for r in rel:
+              d = f"dist/pages/firmware/v/{r['version']}"
+              os.makedirs(d, exist_ok=True)
+              if subprocess.run(['gh', 'release', 'download', r['tag'], '--pattern', '*', '--dir', d, '--clobber']).returncode == 0 and os.path.exists(d + '/manifest.json'):
+                  ok.append({'version': r['version'], 'datum': r['datum']})
+          json.dump(ok, open('dist/pages/firmware/versionen.json', 'w'), indent=1)
+          print(len(ok), 'Versionen')
+          PY
+          du -sh dist/pages
 
       - uses: actions/upload-artifact@v4
         with:
