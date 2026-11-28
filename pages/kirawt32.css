@@ -1,2 +1,5 @@
 /* KiraWT32 – nur das Nötigste, der Rest kommt von Bootstrap der KeyLink-Seite */
 .kw-code { max-height: 360px; overflow: auto; white-space: pre-wrap; font-size: .8rem; }
+/* fehlendes Pflichtfeld: kurz blinken */
+@keyframes kw-blink { 0%, 100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); } 50% { box-shadow: 0 0 0 .35rem rgba(220, 53, 69, .55); } }
+.kw-blink { animation: kw-blink .5s ease-in-out 4; }

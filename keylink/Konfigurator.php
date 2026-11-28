@@ -14,11 +14,12 @@ echo kw_kopf();
 	</div>
 	<div class="row g-2 mb-3" data-kw="geraet" hidden></div>
 
-	<form data-kw="form" hidden autocomplete="off">
+	<form data-kw="form" hidden autocomplete="off" novalidate>
+		<p class="small text-muted mb-2">Felder mit <span class="text-danger">*</span> müssen ausgefüllt sein.</p>
 		<div class="row g-3">
 			<div class="col-lg-6"><fieldset class="border rounded p-3 h-100">
 				<legend class="float-none w-auto px-1 fs-6 fw-bold">WLAN</legend>
-				<label class="form-label">Netzwerk</label>
+				<label class="form-label">Netzwerk <span class="text-danger" title="Pflichtfeld">*</span></label>
 				<div class="input-group mb-2">
 					<select class="form-select" data-kw="ssid-liste"><option value="">Suche Netzwerke …</option></select>
 					<button type="button" class="btn btn-outline-secondary" data-kw="scan" title="Neu suchen"><i class="fas fa-sync-alt"></i></button>
@@ -30,9 +31,9 @@ echo kw_kopf();
 
 			<div class="col-lg-6"><fieldset class="border rounded p-3 h-100">
 				<legend class="float-none w-auto px-1 fs-6 fw-bold">Home Assistant</legend>
-				<label class="form-label">Adresse</label>
+				<label class="form-label">Adresse <span class="text-danger" title="Pflichtfeld">*</span></label>
 				<input class="form-control mb-2" name="ha_url" placeholder="http://homeassistant.local:8123" required>
-				<label class="form-label">Langzeit-Token</label>
+				<label class="form-label">Langzeit-Token <span class="text-danger" title="Pflichtfeld">*</span></label>
 				<input class="form-control" name="ha_token" type="password" placeholder="leer lassen = unverändert">
 				<details class="small mt-1"><summary>Wie bekomme ich den Token?</summary>
 					In HA unten links auf deinen Namen → Reiter <em>Sicherheit</em> → ganz unten <em>Token erstellen</em> → Name z. B. „WT32 Panel“ → Token hier einfügen.
@@ -41,8 +42,8 @@ echo kw_kopf();
 
 			<div class="col-lg-6"><fieldset class="border rounded p-3 h-100">
 				<legend class="float-none w-auto px-1 fs-6 fw-bold">Panel &amp; Dashboard</legend>
-				<label class="form-label">Panel-Name</label>
-				<input class="form-control" name="panel_name" pattern="[a-z0-9\-]+" placeholder="z. B. kirawt32-panel1">
+				<label class="form-label">Panel-Name <span class="text-danger" title="Pflichtfeld">*</span></label>
+				<input class="form-control" name="panel_name" required pattern="[a-z0-9\-]+" placeholder="z. B. kirawt32-panel1">
 				<div class="form-text mb-2">Nur a–z, 0–9 und „-“ (mindestens ein „-“, sonst nimmt HA ihn nicht als Dashboard-Adresse). Erscheint so auch im Router.</div>
 				<label class="form-label">Inhalt</label>
 				<select class="form-select mb-2" name="layout_quelle">

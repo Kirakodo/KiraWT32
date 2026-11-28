@@ -384,6 +384,7 @@
 		const gesetzt = (f, ja, nein) => (form[f].placeholder = c[f + '_gesetzt'] ? ja : nein);
 		gesetzt('wlan_passwort', 'gespeichert – leer = unverändert', 'Passwort');
 		gesetzt('ha_token', 'gespeichert – leer = unverändert', 'Token einfügen');
+		tokenGesetzt = !!c.ha_token_gesetzt;
 		gesetzt('mqtt_passwort', 'gespeichert – leer = unverändert', 'Passwort');
 		gpioTabelle(d.gpio_pins, c.gpio);
 		if (c.wlan_ssid && ![...ssidListe.options].some((o) => o.value === c.wlan_ssid))
@@ -398,8 +399,38 @@
 		try { zeigeInfo(await S.senden({ cmd: 'info' }, ['info'])); } catch {}
 	}
 
+	// Pflichtfelder prüfen: zum ersten fehlenden Feld springen und es blinken lassen
+	let tokenGesetzt = false;
+	form.addEventListener('input', (e) => e.target.classList && e.target.classList.remove('is-invalid'));
+	function pruefen() {
+		const fehlt = [];
+		const wlan = ssidEcht && !ssidFeld.value.trim() ? (ssidListe.value === '__anders' ? ssidFeld : ssidListe) : ssidFeld;
+		if (!ssidFeld.value.trim()) fehlt.push([wlan, 'WLAN-Netzwerk']);
+		if (!form.ha_url.value.trim()) fehlt.push([form.ha_url, 'Home-Assistant-Adresse']);
+		else if (!/^https?:\/\/[^\s/]+/.test(form.ha_url.value.trim())) fehlt.push([form.ha_url, 'Home-Assistant-Adresse (mit http:// oder https://)']);
+		if (!tokenGesetzt && !form.ha_token.value.trim()) fehlt.push([form.ha_token, 'Langzeit-Token']);
+		const pn = form.panel_name.value.trim();
+		if (!pn) fehlt.push([form.panel_name, 'Panel-Name']);
+		else if (!/^[a-z0-9-]+$/.test(pn)) fehlt.push([form.panel_name, 'Panel-Name (nur a–z, 0–9 und „-“)']);
+		form.querySelectorAll('.is-invalid').forEach((x) => x.classList.remove('is-invalid'));
+		if (!fehlt.length) return true;
+		fehlt.forEach(([f]) => f.classList.add('is-invalid'));
+		const [erst] = fehlt[0];
+		erst.closest('details') && (erst.closest('details').open = true);
+		erst.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		setTimeout(() => {
+			erst.focus({ preventScroll: true });
+			erst.classList.remove('kw-blink');
+			void erst.offsetWidth;  // Animation neu starten
+			erst.classList.add('kw-blink');
+		}, 450);
+		meldung('Bitte ausfüllen: ' + fehlt.map(([, n]) => n).join(', '), 'fehler');
+		return false;
+	}
+
 	form.addEventListener('submit', async (e) => {
 		e.preventDefault();
+		if (!pruefen()) return;
 		const cfg = {};
 		for (const el of form.elements) {
 			if (!el.name) continue;
