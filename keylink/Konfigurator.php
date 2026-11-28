@@ -161,6 +161,16 @@ echo kw_kopf();
 						<div class="col-6"><label class="form-label">Benutzer</label><input class="form-control" name="mqtt_benutzer"></div>
 						<div class="col-6"><label class="form-label">Passwort</label><input class="form-control" name="mqtt_passwort" type="password" placeholder="leer = unverändert"></div>
 					</div>
+					<details class="small mt-2"><summary>Wo finde ich das in Home Assistant?</summary>
+						<ol class="mt-2 mb-1 ps-3">
+							<li><strong>Broker installieren</strong> (falls noch nicht): <em>Einstellungen → Add-ons → Add-on-Store → „Mosquitto broker“ → Installieren → Starten</em>. „Beim Start starten“ einschalten.</li>
+							<li><strong>MQTT-Integration</strong>: <em>Einstellungen → Geräte &amp; Dienste</em>. „MQTT“ erscheint meist als „Entdeckt“ → <em>Konfigurieren</em>.</li>
+							<li><strong>Benutzer für das Panel</strong>: <em>Einstellungen → Personen → Benutzer → Benutzer hinzufügen</em> (oben „Erweiterter Modus“ im Profil einschalten, falls der Reiter fehlt). Name z. B. <code>mqtt-panel</code>, Passwort merken, „Darf sich anmelden“ ist egal. Diesen Benutzernamen und das Passwort hier eintragen.</li>
+							<li><strong>Broker</strong> = Adresse deines Home Assistant ohne <code>http://</code> und ohne <code>:8123</code>, z. B. <code>homeassistant.local</code> oder <code>192.168.1.10</code>.</li>
+							<li><strong>Port</strong> = <code>1883</code> (Standard des Mosquitto-Add-ons).</li>
+						</ol>
+						Nach dem Speichern erscheint das Panel unter <em>Einstellungen → Geräte &amp; Dienste → MQTT → Geräte</em>.
+					</details>
 				</div>
 			</fieldset></div>
 

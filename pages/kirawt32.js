@@ -325,6 +325,14 @@
 		setPanelName(form.panel_name.value.trim());
 	};
 	form.addEventListener('input', sichtbar);
+	// MQTT einschalten: Broker und Port sinnvoll vorbelegen (Broker = Rechner von Home Assistant)
+	form.mqtt_aktiv && form.mqtt_aktiv.addEventListener('change', () => {
+		if (!form.mqtt_aktiv.checked) return;
+		if (!form.mqtt_host.value.trim()) {
+			try { form.mqtt_host.value = new URL(form.ha_url.value.trim()).hostname; } catch { /* keine gültige HA-Adresse */ }
+		}
+		if (!form.mqtt_port.value || form.mqtt_port.value === '0') form.mqtt_port.value = 1883;
+	});
 	form.addEventListener('change', sichtbar);
 
 	// GPIO-Tabelle aus den freien Pins, die das Panel meldet
@@ -425,6 +433,7 @@
 		const pn = form.panel_name.value.trim();
 		if (!pn) fehlt.push([form.panel_name, 'Panel-Name']);
 		else if (!/^[a-z0-9-]+$/.test(pn)) fehlt.push([form.panel_name, 'Panel-Name (nur a–z, 0–9 und „-“)']);
+		if (form.mqtt_aktiv && form.mqtt_aktiv.checked && !form.mqtt_host.value.trim()) fehlt.push([form.mqtt_host, 'MQTT-Broker']);
 		form.querySelectorAll('.is-invalid').forEach((x) => x.classList.remove('is-invalid'));
 		if (!fehlt.length) return true;
 		fehlt.forEach(([f]) => f.classList.add('is-invalid'));
