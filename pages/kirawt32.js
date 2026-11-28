@@ -97,6 +97,7 @@
 			if (this.art === 'wlan' && this.offen()) return;
 			if (!('serial' in navigator)) throw new Error('Dieser Browser kann nicht auf USB zugreifen (Chrome oder Edge verwenden) – oder per WLAN verbinden.');
 			if (this.writer) return;
+			this.zu = false;
 			this.port = vorhandenerPort || await navigator.serial.requestPort();
 			if (!this.port.readable) await this.port.open({ baudRate: 115200 });
 			await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
@@ -133,9 +134,18 @@
 			if (d.kw === 'antwort' && this.offeneAnfragen[d.id]) { const a = this.offeneAnfragen[d.id]; delete this.offeneAnfragen[d.id]; a(d); }
 		},
 		async schliessen() {
+			if (this.schliesst) return;  // doppelt geklickt
+			this.schliesst = true;
+			this.zu = true;
+			try { await this.trennenIntern(); } finally { this.schliesst = false; }
+		},
+		async trennenIntern() {
 			const war = !!this.port || this.art === 'wlan';
 			if (this.art === 'wlan') {
 				clearInterval(this.wlanUhr);
+				const offen = this.offeneAnfragen; this.offeneAnfragen = {};
+				Object.values(offen).forEach((a) => { try { a({ fehler: 'Verbindung getrennt' }); } catch {} });
+				this.wlanBereit = null;
 				try { if (this.fenster && !this.fenster.closed) this.fenster.close(); } catch {}
 				this.fenster = null;
 			}
@@ -145,7 +155,8 @@
 			this.port = this.reader = this.writer = null;
 			this.art = '';
 			this.panel = null;
-			if (war) this.beimTrennen.forEach((f) => f());
+			this.puffer = '';
+			if (war) this.beimTrennen.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
 		},
 		async senden(obj, erwarte, timeout = 4000) {
 			if (this.art === 'wlan') return this.wlanSenden(obj, erwarte, Math.max(timeout, 8000));
@@ -189,20 +200,25 @@
 			} else if (z.trim()) this.log(z);
 		},
 		async lesen() {
+			// Ein Leser pro Verbindung. Nach dem Trennen NICHT neu anfangen (sonst Endlosschleife, Seite hängt).
 			const dec = new TextDecoder();
-			try {
-				while (this.port && this.port.readable) {
-					this.reader = this.port.readable.getReader();
+			const port = this.port;
+			while (!this.zu && port === this.port && port && port.readable) {
+				const reader = port.readable.getReader();
+				this.reader = reader;
+				try {
 					while (true) {
-						const { value, done } = await this.reader.read();
+						const { value, done } = await reader.read();
 						if (done) break;
 						this.puffer += dec.decode(value, { stream: true });
 						let i;
 						while ((i = this.puffer.indexOf('\n')) >= 0) { this.zeile(this.puffer.slice(0, i).replace(/\r$/, '')); this.puffer = this.puffer.slice(i + 1); }
 					}
-					this.reader.releaseLock();
-				}
-			} catch (e) { this.log('Lesefehler: ' + e.message); }
+				} catch (e) { if (!this.zu) this.log('Lesefehler: ' + e.message); }
+				finally { try { reader.releaseLock(); } catch {} }
+				if (this.zu) break;
+				await new Promise((r) => setTimeout(r, 100));  // kurz warten, bevor neu gelesen wird
+			}
 		}
 	};
 	window.addEventListener('message', (ev) => S.nachricht(ev));
