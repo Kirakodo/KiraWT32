@@ -10,6 +10,40 @@ static String base, devId;
 static uint32_t lastTry = 0, lastState = 0;
 static int lastBright = -1, lastPage = -1, lastDisp = -1, lastTouch = -1;
 
+struct Sub { String topic; TextCb cb; };
+static std::vector<Sub> subs;
+
+static bool topicMatch(const String &f, const String &t) {
+  if (f == t) return true;
+  if (f.endsWith("#")) return t.startsWith(f.substring(0, f.length() - 1));
+  int pf = 0, pt = 0;  // "+" als Platzhalter für eine Ebene
+  while (pf < (int)f.length() && pt < (int)t.length()) {
+    if (f[pf] == '+') {
+      while (pt < (int)t.length() && t[pt] != '/') pt++;
+      pf++;
+    } else if (f[pf] == t[pt]) { pf++; pt++; }
+    else return false;
+  }
+  return pf == (int)f.length() && pt == (int)t.length();
+}
+
+void mqtt_sub(const String &topic, TextCb cb) {
+  if (!topic.length()) return;
+  subs.push_back({topic, cb});
+  if (mq.connected()) mq.subscribe(topic.c_str());
+}
+
+void mqtt_clear_subs() {
+  for (auto &s : subs)
+    if (mq.connected()) mq.unsubscribe(s.topic.c_str());
+  subs.clear();
+}
+
+bool mqtt_pub(const String &topic, const String &payload, bool retain) {
+  if (!mq.connected() || !topic.length()) return false;
+  return mq.publish(topic.c_str(), payload.c_str(), retain);
+}
+
 static String t(const String &obj, const char *suffix = "") { return base + "/" + obj + suffix; }
 
 static void devInfo(JsonObject dev) {
@@ -113,8 +147,15 @@ static void onMessage(char *topic, byte *payload, unsigned int len) {
   String tp = topic;
   String v;
   for (unsigned i = 0; i < len; i++) v += (char)payload[i];
+  for (auto &s : subs)
+    if (topicMatch(s.topic, tp)) s.cb(tp, v);
   if (tp == "homeassistant/status") {
     if (v == "online") { announce(); mqtt_publish_state(); }
+    return;
+  }
+  if (tp == base + "/befehl") {  // JSON wie das HA-Ereignis kirawt32_befehl
+    JsonDocument d;
+    if (!deserializeJson(d, v)) kw_command(d.as<JsonObjectConst>());
     return;
   }
   if (!tp.startsWith(base + "/") || !tp.endsWith("/set")) return;
@@ -173,6 +214,8 @@ void mqtt_loop() {
     announce();
     mq.subscribe((base + "/+/set").c_str());
     mq.subscribe("homeassistant/status");  // HA-Neustart -> neu anmelden
+    mq.subscribe((base + "/befehl").c_str());
+    for (auto &s : subs) mq.subscribe(s.topic.c_str());
     mqtt_publish_state();
   }
   mq.loop();

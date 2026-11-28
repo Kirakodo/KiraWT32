@@ -61,6 +61,15 @@ static void styleBase() {
   lv_obj_set_style_text_color(lblClock, th.text, 0);
 }
 
+void ui_show_header(bool on) {
+  int w = board_width(), h = board_height();
+  if (on) lv_obj_remove_flag(header, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_add_flag(header, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_size(body, w, on ? h - HEADER_H : h);
+  lv_obj_set_pos(body, 0, on ? HEADER_H : 0);
+  lv_obj_update_layout(body);
+}
+
 lv_obj_t *ui_root() { return body; }
 void ui_set_title(const String &t) { lv_label_set_text(lblTitle, t.c_str()); }
 
@@ -396,7 +405,10 @@ static uint8_t targetBrightness() {
 // ---------- Hauptschleife ----------
 static void updateStatus() {
   // Hinweis-Bildschirm je nach Zustand
-  if (!cfg.ssid.length()) {
+  if (kw_standard()) {  // ohne HA: WLAN ist freiwillig, Layout kommt aus dem Designer
+    if (layout_error().length()) ui_message(ICO_GEAR, "Standard-Firmware", layout_error() + "\n\nPanel: " + cfg.panel + "\nFirmware " + kw_version());
+    else if (layout_loaded()) ui_clear_message();
+  } else if (!cfg.ssid.length()) {
     ui_message(ICO_GEAR, "Willkommen bei KiraWT32",
                "Bitte über USB einrichten:\ndevsven.de/Key/WT32\n\nPanel: " + cfg.panel + "\nFirmware " + kw_version());
   } else if (!net_ok()) {
@@ -415,7 +427,7 @@ static void updateStatus() {
 
   String st;
   if (cfg.ssid.length() && !net_ok()) st = ICO_WIFI;
-  else if (net_ok() && cfg.haToken.length() && !ha_ok()) st = ICO_WARN;
+  else if (!kw_standard() && net_ok() && cfg.haToken.length() && !ha_ok()) st = ICO_WARN;
   lv_obj_set_style_text_color(lblStatus, th.warn, 0);
   lv_label_set_text(lblStatus, st.c_str());
 }

@@ -51,7 +51,11 @@ static void onTab(lv_event_t *e) {
 void layout_rebuild() {
   if (!loaded) return;
   ha_clear_watches();
+  mqtt_clear_subs();
+  gpio_clear_watches();
   tiles_reset();
+  JsonObjectConst L0 = doc.as<JsonObjectConst>();
+  ui_show_header(L0["kopfzeile"] | true);
   lv_obj_t *root = ui_root();
   lv_obj_clean(root);
   tv = nullptr;
@@ -65,7 +69,8 @@ void layout_rebuild() {
 
   int W = lv_obj_get_width(root);
   String nav = L["navigation"] | cfg.nav.c_str();
-  bool tabs = nav != "wischen";
+  bool tabs = nav != "wischen" && !(nav == "auto" && L["seiten"].size() <= 1);
+  if (L["frei"] | false) tabs = tabs && L["seiten"].size() > 1;
 
   tv = lv_tabview_create(root);
   lv_obj_set_size(tv, LV_PCT(100), LV_PCT(100));
@@ -88,6 +93,18 @@ void layout_rebuild() {
     lv_obj_t *tab = lv_tabview_add_tab(tv, title.c_str());
     lv_obj_set_style_bg_color(tab, th.bg, 0);
     lv_obj_set_style_bg_opa(tab, LV_OPA_COVER, 0);
+    if (P["hintergrund"].is<const char *>()) lv_obj_set_style_bg_color(tab, lv_color_hex(strtoul((P["hintergrund"] | "#000000") + 1, nullptr, 16)), 0);
+    if (P["frei"] | (L["frei"] | false)) {  // Designer: Elemente mit Pixel-Position
+      lv_obj_set_style_pad_all(tab, 0, 0);
+      lv_obj_set_scroll_dir(tab, LV_DIR_NONE);
+      lv_obj_remove_flag(tab, LV_OBJ_FLAG_SCROLLABLE);
+      for (JsonObjectConst el : P["elemente"].as<JsonArrayConst>()) {
+        TileCtx c{el, tab, max(8, (int)(el["b"] | 80)), max(8, (int)(el["h"] | 40))};
+        lv_obj_t *o = tile_create(c);
+        if (o) lv_obj_set_pos(o, el["x"] | 0, el["y"] | 0);
+      }
+      continue;
+    }
     const int pad = 8, gap = 8;
     lv_obj_set_style_pad_all(tab, pad, 0);
     lv_obj_set_style_pad_row(tab, gap, 0);
@@ -165,7 +182,35 @@ static void loadDashboard() {
   });
 }
 
+// Standard-Betrieb: Layout aus dem Designer im Panel-Speicher
+static void loadLocal() {
+  String body;
+  if (!fs_read("/layout.json", body)) {
+    loaded = false;
+    err = fs_ok() ? "Noch kein Layout.\nIm Designer auf devsven.de/Key/WT32\ngestalten und per USB übertragen." : "Panel-Speicher nicht verfügbar.";
+    if (!fs_ok()) return;
+    tiles_reset();
+    lv_obj_clean(ui_root());
+    tv = nullptr;
+    return;
+  }
+  uint32_t h = fnv(body);
+  if (loaded && h == lastHash) return;
+  DeserializationError de = deserializeJson(doc, body);
+  if (de) {
+    err = String("Fehler im Layout:\n") + de.c_str();
+    loaded = false;
+    return;
+  }
+  lastHash = h;
+  err = "";
+  loaded = true;
+  Serial.printf("Designer-Layout geladen (%u Bytes)\n", body.length());
+  layout_rebuild();
+}
+
 static void load() {
+  if (kw_standard()) { loadLocal(); return; }
   if (cfg.source != "datei") { loadDashboard(); return; }
   String body;
   int status = 0;
@@ -212,8 +257,15 @@ void layout_init() {
 }
 
 void layout_loop() {
-  if (!net_ok() || !cfg.haUrl.length()) return;
   uint32_t now = millis();
+  if (kw_standard()) {
+    if (reloadReq) {
+      reloadReq = false;
+      load();
+    }
+  } else if (!net_ok() || !cfg.haUrl.length()) {
+    return;
+  } else {
   // Dashboard: nach jeder (Neu-)Verbindung einmal laden, danach nur bei lovelace_updated
   static bool wasOk = false;
   if (cfg.source != "datei") {
@@ -227,6 +279,7 @@ void layout_loop() {
     reloadReq = false;
     lastPoll = now;
     load();
+  }
   }
   // Nach Inaktivität zurück zur ersten Seite
   if (tv && homeAfter > 0) {

@@ -80,7 +80,23 @@ void gpio_init() {
   }
 }
 
+struct GWatch { int pin; GpioCb cb; };
+static std::vector<GWatch> gwatches;
+void gpio_watch(int pin, GpioCb cb) {
+  gwatches.push_back({pin, cb});
+  int v = gpio_get(pin);
+  if (v >= 0) cb(v);
+}
+void gpio_clear_watches() { gwatches.clear(); }
+int gpio_get(int pin) {
+  for (auto &g : gpios)
+    if (g.pin == pin) return g.value;
+  return -1;
+}
+
 static void changed(GpioPin &g) {
+  for (auto &w : gwatches)
+    if (w.pin == g.pin) w.cb(g.value);
   mqtt_publish_gpio(g);
   JsonDocument e;
   e["panel"] = cfg.panel;
@@ -132,6 +148,8 @@ void gpio_loop() {
       if (abs(mv - g.value) > 20) {
         g.value = mv;
         mqtt_publish_gpio(g);
+        for (auto &w : gwatches)
+          if (w.pin == g.pin) w.cb(g.value);
       }
     }
   }

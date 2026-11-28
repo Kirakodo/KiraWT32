@@ -49,6 +49,9 @@ bool settings_apply_json(JsonObjectConst in) {
   str("mqtt_host", cfg.mqttHost);
   str("mqtt_benutzer", cfg.mqttUser);
   str("mqtt_passwort", cfg.mqttPass, true);
+  str("wlan_kennwort", cfg.webPass, true, false);
+  if (in["wlan_kennwort_loeschen"] | false) cfg.webPass = "";
+  if (in["wlan_zugriff"].is<bool>()) cfg.webOn = in["wlan_zugriff"].as<bool>();
   if (in["dashboard"].is<const char *>()) {
     // Erlaubt: "dashboard-wt32", "/dashboard-wt32/0" oder kompletter Link
     String d = in["dashboard"].as<const char *>();
@@ -94,6 +97,12 @@ bool settings_apply_json(JsonObjectConst in) {
   if (in["nacht_helligkeit"].is<int>()) cfg.nightBright = clampU8(in["nacht_helligkeit"].as<int>(), 0, 100);
   if (in["schoner_sekunden"].is<int>()) cfg.saverSec = (uint16_t)constrain(in["schoner_sekunden"].as<int>(), 0, 7200);
   if (in["schoner_helligkeit"].is<int>()) cfg.saverBright = clampU8(in["schoner_helligkeit"].as<int>(), 0, 100);
+  if (in["modus"].is<const char *>()) {
+    String m = in["modus"].as<const char *>();
+    m = m == "standard" ? "standard" : "ha";
+    if (m != cfg.modus) restart = true;
+    cfg.modus = m;
+  }
   if (in["update_stunden"].is<int>()) cfg.otaHours = clampU8(in["update_stunden"].as<int>(), 1, 168);
   if (in["schoner_aktiv"].is<bool>()) cfg.saverEnabled = in["schoner_aktiv"].as<bool>();
   if (in["popups"].is<bool>()) cfg.popups = in["popups"].as<bool>();
@@ -131,6 +140,8 @@ static void toJson(JsonObject o, bool secrets) {
   o["nacht_helligkeit"] = cfg.nightBright;
   o["schoner_aktiv"] = cfg.saverEnabled;
   o["update_stunden"] = cfg.otaHours;
+  o["modus"] = cfg.modus;
+  o["wlan_zugriff"] = cfg.webOn;
   o["schoner_modus"] = cfg.saverMode;
   o["schoner_sekunden"] = cfg.saverSec;
   o["schoner_helligkeit"] = cfg.saverBright;
@@ -159,7 +170,9 @@ static void toJson(JsonObject o, bool secrets) {
     o["mqtt_passwort"] = cfg.mqttPass;
     o["wlan_passwort"] = cfg.pass;
     o["ha_token"] = cfg.haToken;
+    o["wlan_kennwort"] = cfg.webPass;
   } else {
+    o["wlan_kennwort_gesetzt"] = cfg.webPass.length() > 0;
     o["wlan_passwort_gesetzt"] = cfg.pass.length() > 0;
     o["ha_token_gesetzt"] = cfg.haToken.length() > 0;
     o["mqtt_passwort_gesetzt"] = cfg.mqttPass.length() > 0;

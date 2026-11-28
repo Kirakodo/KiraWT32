@@ -1,7 +1,7 @@
-// KiraWT32 – Home-Assistant-Panel für das WT32-SC01
+// KiraWT32 – Panel für das WT32-SC01: Home Assistant oder Standard (eigenes Layout aus dem Designer)
 #include "kw.h"
 
-static void onCommand(JsonObjectConst d) {
+void kw_command(JsonObjectConst d) {
   String panel = d["panel"] | "alle";
   if (panel != "alle" && panel != cfg.panel) return;
   String a = d["aktion"] | "";
@@ -34,21 +34,24 @@ void setup() {
   Serial.begin(115200);
   Serial.printf("\nKiraWT32 %s\n", kw_version());
   settings_load();
+  fs_init();
   board_init();
   ui_init();
   net_init();
   ha_init();
-  ha_on_command(onCommand);
+  ha_on_command(kw_command);
   layout_init();
   ota_init();
   gpio_init();
   mqtt_init();
   usb_init();
+  web_init();
   lv_timer_handler();
 }
 
 void loop() {
   usb_loop();
+  web_loop();
   net_loop();
   ha_loop();
   layout_loop();

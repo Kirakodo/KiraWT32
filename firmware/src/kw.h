@@ -76,6 +76,9 @@ struct Settings {
   uint8_t nightBright = 15;
   String saverMode = "uhr"; // uhr | haus | dunkel | schwarz
   bool saverEnabled = true;
+  String modus = "ha";
+  bool webOn = true;      // Zugriff über WLAN (Brückenfenster der KeyLink-Seiten)
+  String webPass;         // optionales Kennwort dafür    // ha = Home-Assistant-Panel, standard = ohne HA (Layout aus dem Designer)
   uint8_t otaHours = 6;   // automatische Update-Prüfung alle n Stunden
   uint16_t saverSec = 120;  // 0 = nie
   uint8_t saverBright = 10;
@@ -166,6 +169,7 @@ void ui_wake();
 void ui_sleep();
 bool ui_saver_active();
 void ui_theme_refresh();
+void ui_show_header(bool on);        // Kopfzeile ein/aus (Designer-Layouts)
 lv_obj_t *ui_root();                // Container für das Layout
 void ui_set_title(const String &t);
 
@@ -226,9 +230,12 @@ lv_obj_t *tile_create(const TileCtx &ctx);
 void tiles_loop();      // z. B. Kamera-Aktualisierung
 void tiles_reset();
 
-// ---------------- USB-Einstellungen ----------------
+// ---------------- USB-Einstellungen / Befehle ----------------
 void usb_init();
 void usb_loop();
+void kw_handle(JsonObjectConst in, JsonDocument &out);  // gemeinsamer Befehlssatz für USB und WLAN
+void web_init();
+void web_loop();
 
 // ---------------- OTA ----------------
 void ota_init();
@@ -245,3 +252,32 @@ extern const char KW_ROOT_CA[];
 String fmt_state(const Entity *e, const char *fallback = "–");
 int minutes_of(const String &hhmm);
 bool in_window(int nowMin, int fromMin, int toMin);
+
+// ---------------- Standard-Betrieb (ohne HA) ----------------
+inline bool kw_standard() { return cfg.modus == "standard"; }
+void kw_command(JsonObjectConst d);              // Befehl wie kirawt32_befehl (auch per MQTT .../befehl)
+// Dateien im Panel-Speicher (LittleFS): Designer-Layout und Bilder
+void fs_init();
+bool fs_ok();
+bool fs_write_part(const String &name, int part, bool last, const char *b64, String &err);
+bool fs_read(const String &name, String &out);
+bool fs_read_bin(const String &name, uint8_t **buf, size_t *len);  // PSRAM, mit heap_caps_free freigeben
+void fs_info(JsonObject o);
+bool fs_read_part(const String &name, size_t from, size_t len, String &b64, size_t &total);
+bool fs_remove(const String &name);
+// MQTT für Designer-Elemente
+using TextCb = std::function<void(const String &topic, const String &payload)>;
+void mqtt_sub(const String &topic, TextCb cb);
+void mqtt_clear_subs();
+bool mqtt_pub(const String &topic, const String &payload, bool retain = false);
+// GPIO für Designer-Elemente
+using GpioCb = std::function<void(int value)>;
+void gpio_watch(int pin, GpioCb cb);
+void gpio_clear_watches();
+int gpio_get(int pin);  // -1 = Pin nicht eingerichtet
+// HTTP-Aufruf (Designer-Aktion)
+bool kw_http(const String &method, const String &url, const String &body);
+// Designer-Elemente (typ "d_…")
+lv_obj_t *dtile_create(const TileCtx &c);
+void dtiles_reset();
+void dtiles_loop();

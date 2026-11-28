@@ -219,7 +219,7 @@ static void wsEvent(WStype_t t, uint8_t *payload, size_t len) {
 void ha_init() {}
 
 void ha_loop() {
-  if (!net_ok() || cfg.haUrl.length() == 0 || cfg.haToken.length() == 0) return;
+  if (kw_standard() || !net_ok() || cfg.haUrl.length() == 0 || cfg.haToken.length() == 0) return;
   if (!begun) {
     if (millis() - lastConnectTry < 3000 && lastConnectTry) return;
     lastConnectTry = millis();

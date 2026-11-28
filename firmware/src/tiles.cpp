@@ -1081,6 +1081,7 @@ static void watchConditions(lv_obj_t *card, JsonArrayConst conds) {
 // ---------------- Fabrik ----------------
 lv_obj_t *tile_create(const TileCtx &c) {
   String typ = c.def["typ"] | "";
+  if (typ.startsWith("d_")) return dtile_create(c);  // Designer-Element
   String ent = c.def["entity"] | "";
   String dom = domainOf(ent);
   if (!typ.length()) {  // Typ aus Entity ableiten
@@ -1128,6 +1129,7 @@ lv_obj_t *tile_create(const TileCtx &c) {
 
 void tiles_reset() {
   closeDlg();
+  dtiles_reset();
   tiles_gen++;
   for (Tile *t : tiles) {
     if (t->pix) heap_caps_free(t->pix);
@@ -1137,6 +1139,7 @@ void tiles_reset() {
 }
 
 void tiles_loop() {
+  dtiles_loop();
   static uint32_t lastClock = 0;
   uint32_t now = millis();
   bool tick = now - lastClock > 1000;
