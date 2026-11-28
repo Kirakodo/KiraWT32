@@ -86,6 +86,14 @@ echo kw_kopf();
 					<div class="col-6" data-kw-nur="ha"><label class="form-label">Spalten</label>
 						<select class="form-select" name="spalten" data-zahl><option value="0">automatisch</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
 				</div>
+				<div class="row g-2 mt-0" data-kw-nur="ha">
+					<div class="col-6"><label class="form-label">NeonPlan 3D</label>
+						<select class="form-select" name="neonplan"><option value="nativ">Grundriss 3D/2D</option><option value="liste">Kacheln</option><option value="bild">Bild (Screenshot)</option></select></div>
+					<div class="col-6" data-kw-wenn="neonplan=bild"><label class="form-label">Bild neu nach Sek.</label><input class="form-control" name="neonplan_takt" type="number" min="5" max="3600"></div>
+					<div class="col-12" data-kw-wenn="neonplan=bild"><label class="form-label">Bildquelle</label>
+						<input class="form-control" name="neonplan_bild" placeholder="leer = Puppet-Add-on, aktuelle Ansicht">
+						<div class="form-text"><code>camera.…</code>, <code>image.…</code>, <code>:10000/pfad</code> oder <code>http://…</code></div></div>
+				</div>
 			</fieldset></div>
 
 			<div class="col-lg-6"><fieldset class="border rounded p-3 h-100">

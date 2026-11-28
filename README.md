@@ -87,8 +87,27 @@ Abschaltbar und mit optionalem Kennwort unter *Konfigurator → Funktionen*. Die
 | Bild-Elemente | Grundriss mit antippbaren Punkten |
 | Überschrift, Stapel, Raster, Bedingt, Abschnitte, Badges, Sichtbarkeit | übernommen, Bedingungen live |
 | Kalender, Aufgabenliste, Karte, Logbuch, Pflanze | als Kacheln |
-| Eigene Karten (HACS), z. B. NeonPlan 3D | brauchen einen Browser: enthaltene Geräte als Kacheln |
+| NeonPlan 3D (`custom:neonplan3d-card`) | Grundriss nativ: Räume, Wände, Türen/Fenster, Lampen und Geräte antippbar, 2D/3D und Drehen, Etagen-Knöpfe |
+| Andere eigene Karten (HACS) | brauchen einen Browser: enthaltene Geräte als Kacheln |
 | Webseite, Energie-Karten | nicht möglich, Hinweis auf dem Panel |
+
+### NeonPlan 3D
+
+Die Karte selbst läuft nur im Browser. Das Panel holt den Plan deshalb direkt aus der NeonPlan-Integration (WebSocket `neonplan3d/building/get`) und zeichnet ihn selbst. Nichts extra einrichten: NeonPlan-Karte ins Panel-Dashboard legen, fertig.
+
+- Gelesen werden `plan`, `floor`, `room`, `rooms`, `template`, `theme` (`neon`, `blueprint`, `day`) und `accent`.
+- Lampen und Geräte aus dem Plan (Platzierungen und Möbel mit Entität) sind Punkte: Tippen schaltet. Eingeschaltete Lampen färben ihren Raum in Lichtfarbe.
+- Offene Tür-/Fensterkontakte werden rot, Raumtemperatur (Raum-Klima im Editor) steht unter dem Raumnamen.
+- Oben: Etagen (ohne feste Etage), 2D/3D, Drehen. Änderungen im NeonPlan-Editor erscheinen sofort.
+- Möbel, Dach, Außenbereich und Kameras zeigt das Panel nicht.
+
+Drei Darstellungen, Einstellung **NeonPlan 3D** im Konfigurator (je Karte überschreibbar mit `kirawt32_modus: nativ | liste | bild`):
+
+| Darstellung | Was passiert |
+|---|---|
+| Grundriss 3D/2D (`nativ`, Standard) | wie oben, Knopf oben wechselt 3D → 2D → Liste |
+| Kacheln (`liste`) | alle Geräte aus dem Plan als Knöpfe, nach Etage und Raum |
+| Bild (`bild`) | Screenshot der echten Karte, alle *n* Sekunden neu (nicht antippbar). Quelle (`neonplan_bild` bzw. `kirawt32_bild`): leer = [Puppet-Add-on](https://github.com/balloob/home-assistant-addons/tree/main/puppet) auf Port 10000 mit der aktuellen Ansicht, sonst `camera.…`/`image.…`, `:10000/pfad` oder `http://…`. Am besten eine eigene HA-Ansicht vom Typ „Panel“ nur mit der NeonPlan-Karte anlegen. Das Laden hält die Anzeige kurz an. |
 
 ### Designvorschläge
 

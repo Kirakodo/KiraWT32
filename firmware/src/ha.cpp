@@ -320,15 +320,28 @@ bool ha_http_get(const String &path, String *body, uint8_t **bin, size_t *binLen
   uint16_t port;
   bool ssl;
   if (!ha_parse_url(host, port, ssl)) return false;
+  // path: "/api/…" (bei HA), ":10000/…" (anderer Port am HA-Rechner, z. B. Puppet) oder ganze http(s)-Adresse
+  String url;
+  bool own = true;
+  if (path.startsWith("http://") || path.startsWith("https://")) {
+    url = path;
+    own = path.startsWith(cfg.haUrl + "/");
+    ssl = path.startsWith("https://");
+  } else if (path.startsWith(":")) {
+    url = "http://" + host + path;
+    own = false;
+    ssl = false;
+  } else {
+    url = cfg.haUrl + path;
+  }
   WiFiClient plain;
   WiFiClientSecure sec;
   if (ssl) sec.setCACert(KW_ROOT_CA);
   HTTPClient http;
-  http.setTimeout(8000);
+  http.setTimeout(own ? 8000 : 20000);  // Screenshot-Dienste brauchen länger
   http.setConnectTimeout(4000);
-  String url = cfg.haUrl + path;
   if (!http.begin(ssl ? (WiFiClient &)sec : plain, url)) return false;
-  http.addHeader("Authorization", "Bearer " + cfg.haToken);
+  if (own) http.addHeader("Authorization", "Bearer " + cfg.haToken);  // Token nur an HA selbst
   int code = http.GET();
   if (status) *status = code;
   if (code != 200) {

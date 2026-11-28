@@ -45,6 +45,8 @@ bool settings_apply_json(JsonObjectConst in) {
   str("layout_pfad", cfg.layoutPath);
   str("layout_quelle", cfg.source);
   str("navigation", cfg.nav, false, false);
+  str("neonplan", cfg.npMode, false, false);
+  str("neonplan_bild", cfg.npImage, false, false);
   str("pin", cfg.pin, false, false);
   str("mqtt_host", cfg.mqttHost);
   str("mqtt_benutzer", cfg.mqttUser);
@@ -69,6 +71,7 @@ bool settings_apply_json(JsonObjectConst in) {
     if (qm >= 0) d = d.substring(0, qm);
     if (d != cfg.dashboard) cfg.dashboard = d;
   }
+  if (in["neonplan_takt"].is<int>()) cfg.npSec = (uint16_t)constrain(in["neonplan_takt"].as<int>(), 5, 3600);
   if (in["spalten"].is<int>()) cfg.cols = clampU8(in["spalten"].as<int>(), 0, 6);
   if (in["sperre_sekunden"].is<int>()) cfg.lockSec = (uint16_t)constrain(in["sperre_sekunden"].as<int>(), 0, 7200);
   if (in["startseite_nach"].is<int>()) cfg.homeSec = (uint16_t)constrain(in["startseite_nach"].as<int>(), 0, 7200);
@@ -118,6 +121,7 @@ bool settings_apply_json(JsonObjectConst in) {
   cfg.panel = p.length() ? p : settings_default_panel();
   if (cfg.source != "datei") cfg.source = "dashboard";
   if (cfg.nav != "wischen") cfg.nav = "tabs";
+  if (cfg.npMode != "liste" && cfg.npMode != "bild") cfg.npMode = "nativ";
   if (cfg.theme != "hell" && cfg.theme != "dunkel") cfg.theme = "auto";
   if (cfg.saverMode == "aus") { cfg.saverEnabled = false; cfg.saverMode = "uhr"; }  // alte Einstellung
   if (cfg.saverMode != "haus" && cfg.saverMode != "dunkel" && cfg.saverMode != "schwarz") cfg.saverMode = "uhr";
@@ -154,6 +158,9 @@ static void toJson(JsonObject o, bool secrets) {
   o["dashboard"] = cfg.dashboard;
   o["navigation"] = cfg.nav;
   o["spalten"] = cfg.cols;
+  o["neonplan"] = cfg.npMode;
+  o["neonplan_bild"] = cfg.npImage;
+  o["neonplan_takt"] = cfg.npSec;
   o["pin"] = cfg.pin;
   o["sperre_sekunden"] = cfg.lockSec;
   o["startseite_nach"] = cfg.homeSec;

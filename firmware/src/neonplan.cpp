@@ -40,6 +40,7 @@ struct Spot {
   bool on = false;
   lv_color_t col;
   lv_obj_t *btn = nullptr, *lbl = nullptr;
+  lv_obj_t *lbtn = nullptr, *lic = nullptr, *lname = nullptr;  // Listenansicht
 };
 
 struct Floor {
@@ -62,7 +63,8 @@ struct Plan {
   int revision = -1;
   std::vector<Floor> floors;
   int cur = 0;
-  bool iso = true;
+  bool iso = true, list = false;  // 3D / 2D / Liste (Kacheln)
+  lv_obj_t *listBox = nullptr;
   int rot = 0;  // Drehung in 90°-Schritten
   int w = 0, h = 0;
   lv_obj_t *card = nullptr, *draw = nullptr, *msg = nullptr, *bar = nullptr, *btnMode = nullptr, *btnRot = nullptr;
@@ -369,7 +371,16 @@ void setMsg(Plan *t, const String &s) {
 }
 
 void updateModeBtn(Plan *t) {
-  lv_label_set_text(lv_obj_get_child(t->btnMode, 0), t->iso ? "3D" : "2D");
+  lv_label_set_text(lv_obj_get_child(t->btnMode, 0), t->list ? "Liste" : (t->iso ? "3D" : "2D"));
+}
+
+void applyMode(Plan *t) {
+  updateModeBtn(t);
+  auto vis = [](lv_obj_t *o, bool v) { if (!o) return; if (v) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN); };
+  vis(t->draw, !t->list);
+  vis(t->listBox, t->list);
+  vis(t->btnRot, !t->list);
+  for (lv_obj_t *b : t->floorBtns) vis(b, !t->list);
 }
 
 void styleBtn(lv_obj_t *b, Plan *t, bool active) {
@@ -428,6 +439,12 @@ void spotLook(Plan *t, Spot &s) {
   lv_obj_set_style_shadow_width(s.btn, s.on ? 14 : 0, 0);
   lv_obj_set_style_shadow_color(s.btn, c, 0);
   lv_obj_set_style_text_color(s.lbl, s.on ? lv_color_black() : t->text, 0);
+  if (s.lbtn) {
+    lv_obj_set_style_bg_color(s.lbtn, s.on ? c : t->fill, 0);
+    lv_obj_set_style_border_color(s.lbtn, s.on ? c : t->text, 0);
+    lv_obj_set_style_text_color(s.lic, s.on ? lv_color_black() : t->line, 0);
+    lv_obj_set_style_text_color(s.lname, s.on ? lv_color_black() : t->text, 0);
+  }
 }
 
 struct SpotRef { Plan *t; uint32_t gen, build; int floor, idx; };
@@ -467,6 +484,7 @@ void clearObjs(Plan *t) {
     for (Room &r : f.rooms) if (r.lbl) lv_obj_delete(r.lbl);
   }
   for (lv_obj_t *b : t->floorBtns) lv_obj_delete(b);
+  if (t->listBox) lv_obj_clean(t->listBox);
   t->floorBtns.clear();
   t->floors.clear();
 }
@@ -626,6 +644,53 @@ void parse(Plan *t, JsonObjectConst b) {
       lv_obj_add_event_cb(s.btn, [](lv_event_t *e) { delete (SpotRef *)lv_event_get_user_data(e); }, LV_EVENT_DELETE, ref);
     }
   }
+  // Listenansicht (Kacheln): Etage · Raum, darunter die Geräte als Knöpfe
+  int bw = (t->w - 16 - 6) / 2;
+  for (size_t fi = 0; fi < t->floors.size(); fi++) {
+    Floor &f = t->floors[fi];
+    for (int ri = -1; ri < (int)f.rooms.size(); ri++) {
+      bool any = false;
+      for (Spot &s : f.spots) if (s.room == ri) { any = true; break; }
+      if (!any) continue;
+      String head = ri >= 0 ? f.rooms[ri].name : String("Sonstiges");
+      if (t->floors.size() > 1 && f.name.length()) head = f.name + " · " + head;
+      lv_obj_t *h = lv_label_create(t->listBox);
+      lv_obj_set_width(h, lv_pct(100));
+      lv_obj_set_style_text_color(h, t->line, 0);
+      lv_obj_set_style_text_font(h, &kw_font_14, 0);
+      lv_label_set_text(h, head.c_str());
+      for (size_t si = 0; si < f.spots.size(); si++) {
+        Spot &s = f.spots[si];
+        if (s.room != ri) continue;
+        s.lbtn = lv_obj_create(t->listBox);
+        lv_obj_set_size(s.lbtn, bw, 44);
+        lv_obj_set_style_radius(s.lbtn, 10, 0);
+        lv_obj_set_style_border_width(s.lbtn, 1, 0);
+        lv_obj_set_style_pad_hor(s.lbtn, 10, 0);
+        lv_obj_set_style_pad_ver(s.lbtn, 0, 0);
+        lv_obj_remove_flag(s.lbtn, LV_OBJ_FLAG_SCROLLABLE);
+        s.lic = lv_label_create(s.lbtn);
+        lv_obj_set_style_text_font(s.lic, &kw_font_14, 0);
+        lv_label_set_text(s.lic, spotIcon(s.dom));
+        lv_obj_align(s.lic, LV_ALIGN_LEFT_MID, 0, 0);
+        s.lname = lv_label_create(s.lbtn);
+        lv_obj_set_style_text_font(s.lname, &kw_font_14, 0);
+        lv_label_set_long_mode(s.lname, LV_LABEL_LONG_DOT);
+        lv_obj_set_width(s.lname, bw - 50);
+        lv_label_set_text(s.lname, s.ent.substring(s.ent.indexOf('.') + 1).c_str());
+        lv_obj_align(s.lname, LV_ALIGN_LEFT_MID, 24, 0);
+        SpotRef *ref = new SpotRef{t, gen, build, (int)fi, (int)si};
+        lv_obj_add_event_cb(s.lbtn, spotTap, LV_EVENT_CLICKED, ref);
+        lv_obj_add_event_cb(s.lbtn, [](lv_event_t *e) { delete (SpotRef *)lv_event_get_user_data(e); }, LV_EVENT_DELETE, ref);
+        spotLook(t, s);
+      }
+    }
+  }
+  if (!lv_obj_get_child_count(t->listBox)) {
+    lv_obj_t *l = lv_label_create(t->listBox);
+    lv_obj_set_style_text_color(l, t->text, 0);
+    lv_label_set_text(l, "Im Plan sind keine Geräte platziert.");
+  }
   for (size_t fi = 0; fi < t->floors.size(); fi++) {
     Floor &f = t->floors[fi];
     for (size_t si = 0; si < f.spots.size(); si++)
@@ -637,6 +702,10 @@ void parse(Plan *t, JsonObjectConst b) {
         if (s.dom == "light") {
           JsonArrayConst rgb = e.attr["rgb_color"];
           s.col = rgb.size() == 3 ? lv_color_make(rgb[0] | 255, rgb[1] | 200, rgb[2] | 100) : lv_color_hex(0xFFC864);
+        }
+        if (s.lname) {
+          const char *fn = e.attr["friendly_name"] | "";
+          if (*fn) lv_label_set_text(s.lname, fn);
         }
         spotLook(t, s);
         refreshRoomGlow(t, f);
@@ -676,6 +745,7 @@ void parse(Plan *t, JsonObjectConst b) {
   styleBtn(t->btnRot, t, false);
   t->loaded = true;
   setMsg(t, "");
+  applyMode(t);
   t->cur = startFloor;
   autoRotate(t);
   showFloor(t, startFloor);
@@ -733,6 +803,7 @@ lv_obj_t *neonplan_create(const TileCtx &c) {
   for (JsonVariantConst r : d["rooms"].as<JsonArrayConst>()) t->onlyRooms.push_back(r.as<const char *>());
   String view = d["ansicht"] | "3d";
   t->iso = view != "2d";
+  t->list = view == "liste";
   applyTheme(t);
 
   t->card = lv_obj_create(c.parent);
@@ -750,6 +821,17 @@ lv_obj_t *neonplan_create(const TileCtx &c) {
   lv_obj_remove_flag(t->draw, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_add_event_cb(t->draw, drawCb, LV_EVENT_DRAW_MAIN, t);
 
+  t->listBox = lv_obj_create(t->card);
+  lv_obj_remove_style_all(t->listBox);
+  lv_obj_set_size(t->listBox, c.w, c.h - TOP);
+  lv_obj_set_pos(t->listBox, 0, TOP);
+  lv_obj_set_style_pad_all(t->listBox, 8, 0);
+  lv_obj_set_style_pad_row(t->listBox, 6, 0);
+  lv_obj_set_style_pad_column(t->listBox, 6, 0);
+  lv_obj_set_flex_flow(t->listBox, LV_FLEX_FLOW_ROW_WRAP);
+  lv_obj_set_scroll_dir(t->listBox, LV_DIR_VER);
+  lv_obj_add_flag(t->listBox, LV_OBJ_FLAG_HIDDEN);
+
   t->bar = lv_obj_create(t->card);
   lv_obj_remove_style_all(t->bar);
   lv_obj_set_size(t->bar, c.w - 12, 30);
@@ -762,9 +844,12 @@ lv_obj_t *neonplan_create(const TileCtx &c) {
   updateModeBtn(t);
   lv_obj_add_event_cb(t->btnMode, [](lv_event_t *e) {
     Plan *t = (Plan *)lv_event_get_user_data(e);
-    t->iso = !t->iso;
-    updateModeBtn(t);
-    fit(t);
+    // 3D -> 2D -> Liste -> 3D
+    if (t->list) { t->list = false; t->iso = true; }
+    else if (t->iso) t->iso = false;
+    else t->list = true;
+    applyMode(t);
+    if (!t->list) fit(t);
   }, LV_EVENT_CLICKED, t);
   t->btnRot = mkBtn(t->bar, t, ICO_RIGHT);
   lv_obj_add_event_cb(t->btnRot, [](lv_event_t *e) {

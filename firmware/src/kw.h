@@ -100,6 +100,10 @@ struct Settings {
   uint16_t mqttPort = 1883;
   // GPIO-Erweiterungen (JSON-Array)
   String gpio = "[]";
+  // NeonPlan 3D: nativ (3D/2D gezeichnet) | liste (Kacheln) | bild (Screenshot, z. B. Puppet-Add-on)
+  String npMode = "nativ";
+  String npImage = "";        // leer = Puppet-Bild der aktuellen Ansicht; camera./image.-Entität; :10000/pfad; http(s)://…
+  uint16_t npSec = 30;        // Bild neu laden alle n Sekunden
 };
 extern Settings cfg;
 void settings_load();

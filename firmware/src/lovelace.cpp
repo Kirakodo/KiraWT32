@@ -87,6 +87,7 @@ static String stripTemplates(String s) {
 // Pfade der Ansichten (für Navigation per tap_action) und Panelbreite in Spalten
 static std::vector<String> viewPaths;
 static String dashPath;
+static String curView;  // Pfad (oder Nummer) der Ansicht, die gerade umgewandelt wird
 
 static int viewIndex(String nav) {
   // "/dashboard/pfad" oder "/dashboard/2" oder "pfad"
@@ -410,10 +411,35 @@ static void addCardInner(JsonVariantConst c, JsonArray els, int cols, int depth)
     if (String(e["typ"] | "") == "seite" && !e["name"].is<const char *>() && !e["entity"].is<const char *>()) e["name"] = "Weiter";
   } else if (type == "custom:neonplan3d-card") {
     // NeonPlan 3D: Plan per WebSocket aus der Integration, nativ gezeichnet (neonplan.cpp)
-    JsonObject e = addEl(els, JsonVariantConst(), "neonplan", cols, max(2, (board_height() - 60) / 104));
+    // Darstellung: Einstellung „neonplan“, je Karte überschreibbar mit kirawt32_modus / kirawt32_bild
+    String mode = c["kirawt32_modus"] | cfg.npMode.c_str();
+    int rows = max(2, (board_height() - 60) / 104);
+    if (mode == "bild") {
+      String src = c["kirawt32_bild"] | cfg.npImage.c_str();
+      src.trim();
+      int w = board_width() - 16, h = rows * 96 + (rows - 1) * 8;
+      JsonObject e;
+      if (src.startsWith("camera.") || src.startsWith("image.")) {
+        e = addEl(els, JsonVariantConst(), "kamera", cols, rows);
+        e["entity"] = src;
+      } else {
+        if (!src.length()) src = ":10000/" + dashPath + "/" + curView;  // Puppet-Add-on, Bild der aktuellen Ansicht
+        if (src.indexOf("viewport=") < 0)
+          src += String(src.indexOf('?') < 0 ? "?" : "&") + "viewport=" + w + "x" + h + "&format=jpeg";
+        e = addEl(els, JsonVariantConst(), "bild", cols, rows);
+        e["bild"] = src;
+      }
+      e["intervall"] = cfg.npSec;
+      if (title.length()) e["name"] = title;
+      return;
+    }
+    JsonObject e = addEl(els, JsonVariantConst(), "neonplan", cols, rows);
     for (const char *k : {"plan", "floor", "room", "template", "theme", "accent"})
       if (c[k].is<const char *>()) e[k] = c[k];
     if (c["rooms"].is<JsonArrayConst>()) e["rooms"] = c["rooms"];
+    String ans = c["kirawt32_ansicht"] | "";
+    if (mode == "liste") ans = "liste";
+    if (ans.length()) e["ansicht"] = ans;
   } else if (type == "iframe" || type == "webpage" || type.startsWith("energy-") || type == "distribution") {
     addText(els, title.length() ? title : type, 14, cols);
     addText(els, type == "iframe" || type == "webpage" ? "Webseiten kann das Panel nicht anzeigen." : "Energie-Karten kann das Panel nicht anzeigen.", 14, cols);
@@ -463,6 +489,8 @@ bool lovelace_convert(JsonVariantConst cfgv, JsonDocument &out, String &err) {
   for (JsonVariantConst v : cfgv["views"].as<JsonArrayConst>()) {
     n++;
     if (v["subview"] | false) continue;
+    curView = v["path"] | "";
+    if (!curView.length()) curView = String(n - 1);
     JsonObject s = seiten.add<JsonObject>();
     String t = v["title"] | "";
     if (!t.length()) t = String("Seite ") + n;
