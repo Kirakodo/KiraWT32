@@ -94,6 +94,7 @@ bool settings_apply_json(JsonObjectConst in) {
   if (in["nacht_helligkeit"].is<int>()) cfg.nightBright = clampU8(in["nacht_helligkeit"].as<int>(), 0, 100);
   if (in["schoner_sekunden"].is<int>()) cfg.saverSec = (uint16_t)constrain(in["schoner_sekunden"].as<int>(), 0, 7200);
   if (in["schoner_helligkeit"].is<int>()) cfg.saverBright = clampU8(in["schoner_helligkeit"].as<int>(), 0, 100);
+  if (in["schoner_aktiv"].is<bool>()) cfg.saverEnabled = in["schoner_aktiv"].as<bool>();
   if (in["popups"].is<bool>()) cfg.popups = in["popups"].as<bool>();
   if (in["ota_auto"].is<bool>()) cfg.otaAuto = in["ota_auto"].as<bool>();
 
@@ -108,7 +109,8 @@ bool settings_apply_json(JsonObjectConst in) {
   if (cfg.source != "datei") cfg.source = "dashboard";
   if (cfg.nav != "wischen") cfg.nav = "tabs";
   if (cfg.theme != "hell" && cfg.theme != "dunkel") cfg.theme = "auto";
-  if (cfg.saverMode != "aus" && cfg.saverMode != "dunkel" && cfg.saverMode != "schwarz") cfg.saverMode = "uhr";
+  if (cfg.saverMode == "aus") { cfg.saverEnabled = false; cfg.saverMode = "uhr"; }  // alte Einstellung
+  if (cfg.saverMode != "haus" && cfg.saverMode != "dunkel" && cfg.saverMode != "schwarz") cfg.saverMode = "uhr";
   if (!validHHMM(cfg.nightFrom)) cfg.nightFrom = "22:00";
   if (!validHHMM(cfg.nightTo)) cfg.nightTo = "06:30";
   while (cfg.haUrl.endsWith("/")) cfg.haUrl.remove(cfg.haUrl.length() - 1);
@@ -126,6 +128,7 @@ static void toJson(JsonObject o, bool secrets) {
   o["nacht_von"] = cfg.nightFrom;
   o["nacht_bis"] = cfg.nightTo;
   o["nacht_helligkeit"] = cfg.nightBright;
+  o["schoner_aktiv"] = cfg.saverEnabled;
   o["schoner_modus"] = cfg.saverMode;
   o["schoner_sekunden"] = cfg.saverSec;
   o["schoner_helligkeit"] = cfg.saverBright;

@@ -74,7 +74,8 @@ struct Settings {
   bool nightOn = false;
   String nightFrom = "22:00", nightTo = "06:30";
   uint8_t nightBright = 15;
-  String saverMode = "uhr"; // aus | uhr | dunkel | schwarz
+  String saverMode = "uhr"; // uhr | haus | dunkel | schwarz
+  bool saverEnabled = true;
   uint16_t saverSec = 120;  // 0 = nie
   uint8_t saverBright = 10;
   bool popups = true;

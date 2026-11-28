@@ -98,15 +98,18 @@ echo kw_kopf();
 
 			<div class="col-lg-6"><fieldset class="border rounded p-3 h-100">
 				<legend class="float-none w-auto px-1 fs-6 fw-bold">Bildschirmschoner</legend>
-				<div class="row g-2 mb-2">
-					<div class="col-6"><label class="form-label">Art</label>
-						<select class="form-select" name="schoner_modus">
-							<option value="uhr">Uhr</option><option value="dunkel">Abdunkeln</option><option value="schwarz">Display aus</option><option value="aus">Keiner</option>
-						</select></div>
-					<div class="col-6"><label class="form-label">nach Sekunden</label><input class="form-control" name="schoner_sekunden" type="number" min="0" max="7200" step="10"></div>
+				<div class="form-check form-switch mb-2"><input class="form-check-input" name="schoner_aktiv" type="checkbox" id="kw-schoner"><label class="form-check-label" for="kw-schoner">aktiv</label></div>
+				<div data-kw-wenn="schoner_aktiv">
+					<div class="row g-2 mb-2">
+						<div class="col-6"><label class="form-label">Art</label>
+							<select class="form-select" name="schoner_modus">
+								<option value="uhr">Uhr</option><option value="haus">Springendes Haus</option><option value="dunkel">Abdunkeln</option><option value="schwarz">Display aus</option>
+							</select></div>
+						<div class="col-6"><label class="form-label">nach Sekunden</label><input class="form-control" name="schoner_sekunden" type="number" min="0" max="7200"></div>
+					</div>
+					<label class="form-label">Helligkeit im Schoner <output data-fuer="schoner_helligkeit"></output></label>
+					<input class="form-range" name="schoner_helligkeit" type="range" min="0" max="100">
 				</div>
-				<label class="form-label">Helligkeit im Schoner <output data-fuer="schoner_helligkeit"></output></label>
-				<input class="form-range" name="schoner_helligkeit" type="range" min="0" max="100">
 			</fieldset></div>
 
 			<div class="col-lg-6"><fieldset class="border rounded p-3 h-100">
@@ -114,8 +117,8 @@ echo kw_kopf();
 				<label class="form-label">PIN</label>
 				<input class="form-control" name="pin" inputmode="numeric" pattern="[0-9]{0,8}" placeholder="leer = keine Sperre">
 				<div class="row g-2 mt-0">
-					<div class="col-6"><label class="form-label">Sperren nach Sek.</label><input class="form-control" name="sperre_sekunden" type="number" min="0" max="7200" step="10"></div>
-					<div class="col-6"><label class="form-label">Zur Startseite nach Sek.</label><input class="form-control" name="startseite_nach" type="number" min="0" max="7200" step="10"></div>
+					<div class="col-6"><label class="form-label">Sperren nach Sek.</label><input class="form-control" name="sperre_sekunden" type="number" min="0" max="7200"></div>
+					<div class="col-6"><label class="form-label">Zur Startseite nach Sek.</label><input class="form-control" name="startseite_nach" type="number" min="0" max="7200"></div>
 				</div>
 				<div class="form-text">0 = aus. Sperren auch per HA möglich (siehe Layout).</div>
 			</fieldset></div>

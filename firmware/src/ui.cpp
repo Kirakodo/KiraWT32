@@ -253,11 +253,91 @@ bool ui_saver_active() { return saverOn; }
 bool ui_display_on() { return !saverOn; }
 uint8_t ui_brightness() { return cfg.bright; }
 
+// Springendes Haus (wie das DVD-Logo): prallt an den Rändern ab und wechselt dabei die Farbe
+static lv_obj_t *dvd = nullptr;
+static lv_timer_t *dvdTimer = nullptr;
+static int dvdX = 20, dvdY = 30, dvdDx = 2, dvdDy = 2, dvdCol = 0;
+static lv_obj_t *dvdParts[4];
+static lv_point_precise_t roofPts[3] = {{4, 46}, {60, 6}, {116, 46}};
+static const uint32_t DVD_COLS[] = {0xF5A623, 0x03A9F4, 0x4CAF50, 0xE91E63, 0x9C27B0, 0xFFEB3B, 0x00BCD4, 0xFF5722};
+static const int DVD_W = 120, DVD_H = 124;
+
+static void dvdColor() {
+  lv_color_t c = lv_color_hex(DVD_COLS[dvdCol]);
+  lv_obj_set_style_line_color(dvdParts[0], c, 0);
+  lv_obj_set_style_border_color(dvdParts[1], c, 0);
+  lv_obj_set_style_bg_color(dvdParts[2], c, 0);
+  lv_obj_set_style_text_color(dvdParts[3], c, 0);
+}
+
+static void dvdStep(lv_timer_t *) {
+  if (!dvd) return;
+  int W = lv_obj_get_width(saverScr), H = lv_obj_get_height(saverScr);
+  bool hit = false;
+  dvdX += dvdDx;
+  dvdY += dvdDy;
+  if (dvdX <= 0) { dvdX = 0; dvdDx = -dvdDx; hit = true; }
+  if (dvdX >= W - DVD_W) { dvdX = W - DVD_W; dvdDx = -dvdDx; hit = true; }
+  if (dvdY <= 0) { dvdY = 0; dvdDy = -dvdDy; hit = true; }
+  if (dvdY >= H - DVD_H) { dvdY = H - DVD_H; dvdDy = -dvdDy; hit = true; }
+  if (hit) {
+    dvdCol = (dvdCol + 1 + esp_random() % 3) % (sizeof(DVD_COLS) / sizeof(DVD_COLS[0]));
+    dvdColor();
+  }
+  lv_obj_set_pos(dvd, dvdX, dvdY);
+}
+
+static void dvdCreate() {
+  dvd = lv_obj_create(saverScr);
+  lv_obj_remove_style_all(dvd);
+  lv_obj_set_size(dvd, DVD_W, DVD_H);
+  lv_obj_remove_flag(dvd, LV_OBJ_FLAG_CLICKABLE);
+  dvdParts[0] = lv_line_create(dvd);  // Dach
+  lv_line_set_points(dvdParts[0], roofPts, 3);
+  lv_obj_set_style_line_width(dvdParts[0], 8, 0);
+  lv_obj_set_style_line_rounded(dvdParts[0], true, 0);
+  dvdParts[1] = lv_obj_create(dvd);  // Hauswand
+  lv_obj_remove_style_all(dvdParts[1]);
+  lv_obj_set_style_border_width(dvdParts[1], 7, 0);
+  lv_obj_set_style_border_side(dvdParts[1], (lv_border_side_t)(LV_BORDER_SIDE_LEFT | LV_BORDER_SIDE_RIGHT | LV_BORDER_SIDE_BOTTOM), 0);
+  lv_obj_set_size(dvdParts[1], 84, 48);
+  lv_obj_set_pos(dvdParts[1], 18, 38);
+  dvdParts[2] = lv_obj_create(dvd);  // Tür
+  lv_obj_remove_style_all(dvdParts[2]);
+  lv_obj_set_style_bg_opa(dvdParts[2], LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(dvdParts[2], 3, 0);
+  lv_obj_set_size(dvdParts[2], 20, 28);
+  lv_obj_set_pos(dvdParts[2], 50, 58);
+  dvdParts[3] = lv_label_create(dvd);  // Schriftzug
+  lv_obj_set_style_text_font(dvdParts[3], &kw_font_28, 0);
+  lv_label_set_text(dvdParts[3], "HOME");
+  lv_obj_align(dvdParts[3], LV_ALIGN_BOTTOM_MID, 0, 0);
+  int W = lv_obj_get_width(lv_layer_top()), H = lv_obj_get_height(lv_layer_top());
+  dvdX = esp_random() % max(1, W - DVD_W);
+  dvdY = esp_random() % max(1, H - DVD_H);
+  dvdDx = (esp_random() & 1) ? 2 : -2;
+  dvdDy = (esp_random() & 1) ? 2 : -2;
+  dvdColor();
+  lv_obj_set_pos(dvd, dvdX, dvdY);
+  dvdTimer = lv_timer_create(dvdStep, 30, nullptr);
+}
+
 void ui_sleep() {
   if (saverOn) return;
   saverOn = true;
   if (layout_pin().length()) ui_lock();
-  if (cfg.saverMode == "uhr") {
+  if (cfg.saverMode == "haus") {
+    saverScr = lv_obj_create(lv_layer_top());
+    lv_obj_set_size(saverScr, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_radius(saverScr, 0, 0);
+    lv_obj_set_style_border_width(saverScr, 0, 0);
+    lv_obj_set_style_pad_all(saverScr, 0, 0);
+    lv_obj_set_style_bg_color(saverScr, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(saverScr, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(saverScr, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_update_layout(saverScr);
+    dvdCreate();
+  } else if (cfg.saverMode == "uhr") {
     saverScr = lv_obj_create(lv_layer_top());
     lv_obj_set_size(saverScr, LV_PCT(100), LV_PCT(100));
     lv_obj_set_style_radius(saverScr, 0, 0);
@@ -280,6 +360,11 @@ void ui_sleep() {
 void ui_wake() {
   if (!saverOn) return;
   saverOn = false;
+  if (dvdTimer) {
+    lv_timer_delete(dvdTimer);
+    dvdTimer = nullptr;
+  }
+  dvd = nullptr;
   if (saverScr) {
     lv_obj_delete(saverScr);
     saverScr = nullptr;
@@ -345,14 +430,14 @@ void ui_loop() {
     char buf[8];
     strftime(buf, sizeof(buf), "%H:%M", &tm);
     lv_label_set_text(lblClock, buf);
-    if (saverScr) {
+    if (saverScr && cfg.saverMode == "uhr") {
       lv_label_set_text(saverTime, buf);
       lv_label_set_text_fmt(saverDate, "%s, %d. %s", WOCHENTAG[tm.tm_wday], tm.tm_mday, MONAT[tm.tm_mon]);
     }
   }
 
   // Bildschirmschoner
-  if (!saverOn && cfg.saverMode != "aus" && cfg.saverSec > 0 && board_idle_ms() > cfg.saverSec * 1000UL && !popup) ui_sleep();
+  if (!saverOn && cfg.saverEnabled && cfg.saverSec > 0 && board_idle_ms() > cfg.saverSec * 1000UL && !popup) ui_sleep();
   // Sperre ohne Schoner nach Zeit
   if (!locked && layout_pin().length() && layout_lock_after_s() > 0 && board_idle_ms() > layout_lock_after_s() * 1000UL) ui_lock();
 
