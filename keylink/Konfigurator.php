@@ -1,25 +1,43 @@
 <?php
-/* KeyLink-Bereich „Konfigurator“: alle Einstellungen des Panels per USB (Web Serial) lesen und schreiben. */
+/* KeyLink-Bereich „Konfigurator“: alle Einstellungen des Panels per USB (Web Serial) oder WLAN lesen und schreiben. */
 require_once __DIR__ . '/_kw.php';
 echo kw_kopf();
 ?>
 <div class="kw" id="kw-konfigurator">
 	<h2><i class="fas fa-sliders-h"></i> Panel einrichten</h2>
-	<p class="text-muted">Verbindet sich per USB mit dem Panel und liest die aktuellen Einstellungen.</p>
+	<p class="text-muted">Verbindet sich per USB oder WLAN mit dem Panel und liest die aktuellen Einstellungen.</p>
 
 	<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-		<button type="button" class="btn btn-primary" data-kw="verbinden"><i class="fas fa-plug"></i> Mit Panel verbinden</button>
+		<button type="button" class="btn btn-primary" data-kw="verbinden"><i class="fab fa-usb"></i> Per USB verbinden</button>
+		<div class="input-group w-auto" data-kw="wlan-box">
+			<input class="form-control" data-kw="wlan-adresse" placeholder="IP oder kirawt32-panel1.local" style="max-width:15rem">
+			<button type="button" class="btn btn-outline-primary" data-kw="wlan-verbinden"><i class="fas fa-wifi"></i> Per WLAN verbinden</button>
+		</div>
 		<button type="button" class="btn btn-outline-secondary" data-kw="trennen" hidden>Trennen</button>
 		<span class="badge text-bg-secondary" data-kw="status">nicht verbunden</span>
 	</div>
+	<details class="small mb-3"><summary>Wie geht WLAN?</summary>
+		Das Panel muss im selben WLAN sein. Die Adresse steht nach einer USB-Verbindung oben unter „WLAN“ (z. B. <code>192.168.1.50</code>), meist geht auch <code>Panelname.local</code>.
+		Beim Verbinden öffnet sich ein kleines Fenster vom Panel – das bitte offen lassen, es reicht die Daten durch (Pop-ups für diese Seite erlauben).
+		Ersteinrichtung (WLAN-Daten) geht nur per USB.
+	</details>
 	<div class="row g-2 mb-3" data-kw="geraet" hidden></div>
 
 	<form data-kw="form" hidden autocomplete="off" novalidate>
 		<p class="small text-muted mb-2">Felder mit <span class="text-danger">*</span> müssen ausgefüllt sein.</p>
 		<div class="row g-3">
+			<div class="col-12"><fieldset class="border rounded p-3">
+				<legend class="float-none w-auto px-1 fs-6 fw-bold">Betriebsart</legend>
+				<select class="form-select mb-1" name="modus" style="max-width:26rem">
+					<option value="ha">Home Assistant – Dashboard aus HA</option>
+					<option value="standard">Standard – ohne HA, eigenes Design aus dem Designer</option>
+				</select>
+				<div class="form-text">Umschalten jederzeit möglich, ohne neu zu installieren. Das Panel startet danach neu. Im Standard-Betrieb steuern Elemente direkt Relais/GPIO, MQTT oder HTTP-Geräte.</div>
+			</fieldset></div>
+
 			<div class="col-lg-6"><fieldset class="border rounded p-3 h-100">
 				<legend class="float-none w-auto px-1 fs-6 fw-bold">WLAN</legend>
-				<label class="form-label">Netzwerk <span class="text-danger" title="Pflichtfeld">*</span></label>
+				<label class="form-label">Netzwerk <span class="text-danger" title="Pflichtfeld" data-kw-nur="ha">*</span></label>
 				<div class="input-group mb-2">
 					<select class="form-select" data-kw="ssid-liste"><option value="">Suche Netzwerke …</option></select>
 					<button type="button" class="btn btn-outline-secondary" data-kw="scan" title="Neu suchen"><i class="fas fa-sync-alt"></i></button>
@@ -29,7 +47,7 @@ echo kw_kopf();
 				<input class="form-control" name="wlan_passwort" type="password" placeholder="leer lassen = unverändert">
 			</fieldset></div>
 
-			<div class="col-lg-6"><fieldset class="border rounded p-3 h-100">
+			<div class="col-lg-6" data-kw-nur="ha"><fieldset class="border rounded p-3 h-100">
 				<legend class="float-none w-auto px-1 fs-6 fw-bold">Home Assistant</legend>
 				<label class="form-label">Adresse <span class="text-danger" title="Pflichtfeld">*</span></label>
 				<input class="form-control mb-2" name="ha_url" placeholder="http://homeassistant.local:8123" required>
@@ -45,6 +63,8 @@ echo kw_kopf();
 				<label class="form-label">Panel-Name <span class="text-danger" title="Pflichtfeld">*</span></label>
 				<input class="form-control" name="panel_name" required pattern="[a-z0-9\-]+" placeholder="z. B. kirawt32-panel1">
 				<div class="form-text mb-2">Nur a–z, 0–9 und „-“ (mindestens ein „-“, sonst nimmt HA ihn nicht als Dashboard-Adresse). Erscheint so auch im Router.</div>
+				<div data-kw-nur="standard" class="small mb-2">Inhalt kommt aus dem <strong>Designer</strong> (eigene Karte) und liegt im Panel-Speicher.</div>
+				<div data-kw-nur="ha">
 				<label class="form-label">Inhalt</label>
 				<select class="form-select mb-2" name="layout_quelle">
 					<option value="dashboard">Home-Assistant-Dashboard</option>
@@ -59,10 +79,11 @@ echo kw_kopf();
 					<label class="form-label">Layout-Pfad in HA</label>
 					<input class="form-control" name="layout_pfad">
 				</div>
+				</div>
 				<div class="row g-2 mt-0">
 					<div class="col-6"><label class="form-label">Seitenwechsel</label>
 						<select class="form-select" name="navigation"><option value="tabs">Reiter unten</option><option value="wischen">Nur wischen</option></select></div>
-					<div class="col-6"><label class="form-label">Spalten</label>
+					<div class="col-6" data-kw-nur="ha"><label class="form-label">Spalten</label>
 						<select class="form-select" name="spalten" data-zahl><option value="0">automatisch</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
 				</div>
 			</fieldset></div>
@@ -126,7 +147,12 @@ echo kw_kopf();
 
 			<div class="col-lg-6"><fieldset class="border rounded p-3 h-100">
 				<legend class="float-none w-auto px-1 fs-6 fw-bold">Funktionen</legend>
-				<div class="form-check form-switch"><input class="form-check-input" name="popups" type="checkbox" id="kw-popups"><label class="form-check-label" for="kw-popups">Popups aus Home Assistant</label></div>
+				<div class="form-check form-switch"><input class="form-check-input" name="popups" type="checkbox" id="kw-popups"><label class="form-check-label" for="kw-popups">Popups anzeigen (aus HA oder per MQTT-Befehl)</label></div>
+				<div class="form-check form-switch"><input class="form-check-input" name="wlan_zugriff" type="checkbox" id="kw-wlanzugriff"><label class="form-check-label" for="kw-wlanzugriff">Zugriff per WLAN (Konfigurator, Designer, Updates)</label></div>
+				<div class="mb-2 ms-4" data-kw-wenn="wlan_zugriff">
+					<input class="form-control form-control-sm" name="wlan_kennwort" type="password" placeholder="optionales WLAN-Kennwort" style="max-width:16rem">
+					<div class="form-text">Leer = ohne Kennwort (nur im eigenen WLAN erreichbar). Feld leer lassen = unverändert.</div>
+				</div>
 				<div class="form-check form-switch mb-2"><input class="form-check-input" name="ota_auto" type="checkbox" id="kw-ota"><label class="form-check-label" for="kw-ota">Updates automatisch installieren</label></div>
 				<div class="row g-2 mb-2" data-kw-wenn="ota_auto">
 					<div class="col-6"><label class="form-label">Nach Updates suchen</label>
@@ -151,7 +177,7 @@ echo kw_kopf();
 
 			<div class="col-lg-6"><fieldset class="border rounded p-3 h-100">
 				<legend class="float-none w-auto px-1 fs-6 fw-bold">MQTT</legend>
-				<div class="form-check form-switch mb-2"><input class="form-check-input" name="mqtt_aktiv" type="checkbox" id="kw-mqtt"><label class="form-check-label" for="kw-mqtt">aktiv (Panel erscheint als Gerät in HA)</label></div>
+				<div class="form-check form-switch mb-2"><input class="form-check-input" name="mqtt_aktiv" type="checkbox" id="kw-mqtt"><label class="form-check-label" for="kw-mqtt">aktiv <span data-kw-nur="ha">(Panel erscheint als Gerät in HA)</span><span data-kw-nur="standard">(für Designer-Elemente und Befehle über <code>&lt;Panel&gt;/befehl</code>)</span></label></div>
 				<div data-kw-wenn="mqtt_aktiv">
 					<div class="row g-2 mb-2">
 						<div class="col-8"><label class="form-label">Broker</label><input class="form-control" name="mqtt_host" placeholder="homeassistant.local"></div>
@@ -182,13 +208,14 @@ echo kw_kopf();
 						<tbody data-kw="gpio"></tbody>
 					</table>
 				</div>
-				<div class="form-text">Eingänge lösen in HA das Ereignis <code>kirawt32_eingang</code> aus, mit MQTT auch eigene Entitäten.</div>
+				<div class="form-text" data-kw-nur="ha">Eingänge lösen in HA das Ereignis <code>kirawt32_eingang</code> aus, mit MQTT auch eigene Entitäten.</div>
+				<div class="form-text" data-kw-nur="standard">Hier eingerichtete Ausgänge (Relais) und Eingänge kannst du im Designer mit Tasten, Schaltern und Anzeigen verbinden.</div>
 			</fieldset></div>
 		</div>
 
 		<div class="d-flex flex-wrap gap-2 mt-3">
 			<button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Speichern</button>
-			<button type="button" class="btn btn-outline-secondary" data-kw="layout">Dashboard neu laden</button>
+			<button type="button" class="btn btn-outline-secondary" data-kw="layout">Inhalt neu laden</button>
 			<button type="button" class="btn btn-outline-secondary" data-kw="neustart">Neustart</button>
 			<button type="button" class="btn btn-outline-secondary" data-kw="backup"><i class="fas fa-file-download"></i> Backup speichern</button>
 			<button type="button" class="btn btn-outline-secondary" data-kw="restore"><i class="fas fa-file-upload"></i> Backup einspielen</button>

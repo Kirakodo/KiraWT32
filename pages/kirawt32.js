@@ -80,37 +80,94 @@
 		};
 	}
 
-	// ---------------- USB-Verbindung zur Firmware (gemeinsam für Loader und Konfigurator) ----------------
+	// ---------------- Verbindung zur Firmware: USB (Web Serial) oder WLAN (Brückenfenster) ----------------
+	// WLAN: Eine https-Seite darf das Panel nicht direkt per http ansprechen. Deshalb öffnet sie
+	// http://<panel>/ als kleines Fenster; das reicht Befehle per postMessage an das Panel weiter.
 	const S = {
 		port: null, reader: null, writer: null, puffer: '', warteAuf: null, log: () => {}, beimTrennen: [],
-		offen() { return !!this.writer; },
-		async oeffnen() {
-			if (!('serial' in navigator)) throw new Error('Dieser Browser kann nicht auf USB zugreifen (Chrome oder Edge verwenden).');
+		art: '', fenster: null, adresse: '', kennwort: '', nr: 0, offeneAnfragen: {},
+		offen() { return this.art === 'wlan' ? !!(this.fenster && !this.fenster.closed) : !!this.writer; },
+		async oeffnen(vorhandenerPort) {
+			if (this.art === 'wlan' && this.offen()) return;
+			if (!('serial' in navigator)) throw new Error('Dieser Browser kann nicht auf USB zugreifen (Chrome oder Edge verwenden) – oder per WLAN verbinden.');
 			if (this.writer) return;
-			this.port = await navigator.serial.requestPort();
-			await this.port.open({ baudRate: 115200 });
+			this.port = vorhandenerPort || await navigator.serial.requestPort();
+			if (!this.port.readable) await this.port.open({ baudRate: 115200 });
 			await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
 			this.writer = this.port.writable.getWriter();
+			this.art = 'usb';
 			this.lesen();
 		},
+		// WLAN: adresse = IP oder Name (z. B. 192.168.1.50 oder kirawt32-panel1.local)
+		wlanOeffnen(adresse, kennwort = '') {
+			adresse = String(adresse || '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+			if (!adresse) return Promise.reject(new Error('Bitte die Adresse des Panels eingeben (IP oder Name).'));
+			this.adresse = adresse;
+			this.kennwort = kennwort;
+			try { localStorage.setItem('kw-wlan-adresse', adresse); } catch {}
+			if (this.fenster && !this.fenster.closed) this.fenster.close();
+			const f = window.open('http://' + adresse + '/', 'kirawt32-bruecke', 'width=420,height=260');
+			if (!f) return Promise.reject(new Error('Das Verbindungsfenster wurde blockiert. Bitte Pop-ups für diese Seite erlauben.'));
+			this.fenster = f;
+			this.art = 'wlan';
+			return new Promise((res, rej) => {
+				const t = setTimeout(() => rej(new Error('Panel unter ' + adresse + ' nicht erreichbar. Gleiches WLAN? Adresse richtig? (Die Adresse zeigt der Konfigurator bei USB-Verbindung unter „WLAN“.)')), 12000);
+				this.wlanBereit = (d) => { clearTimeout(t); if (!d.zugriff) rej(new Error('Der WLAN-Zugriff ist auf dem Panel ausgeschaltet (Konfigurator per USB → Funktionen).')); else res(d); };
+				this.wlanUeberwachen();
+			});
+		},
+		wlanUeberwachen() {
+			clearInterval(this.wlanUhr);
+			this.wlanUhr = setInterval(() => { if (this.art === 'wlan' && (!this.fenster || this.fenster.closed)) this.schliessen(); }, 1500);
+		},
+		nachricht(ev) {
+			if (!this.fenster || ev.source !== this.fenster) return;
+			const d = ev.data || {};
+			if (d.kw === 'bereit' && this.wlanBereit) { const f = this.wlanBereit; this.wlanBereit = null; f(d); }
+			if (d.kw === 'antwort' && this.offeneAnfragen[d.id]) { const a = this.offeneAnfragen[d.id]; delete this.offeneAnfragen[d.id]; a(d); }
+		},
 		async schliessen() {
-			const war = !!this.port;
+			const war = !!this.port || this.art === 'wlan';
+			if (this.art === 'wlan') {
+				clearInterval(this.wlanUhr);
+				try { if (this.fenster && !this.fenster.closed) this.fenster.close(); } catch {}
+				this.fenster = null;
+			}
 			try { if (this.reader) await this.reader.cancel(); } catch {}
 			try { if (this.writer) this.writer.releaseLock(); } catch {}
 			try { if (this.port) await this.port.close(); } catch {}
 			this.port = this.reader = this.writer = null;
+			this.art = '';
 			if (war) this.beimTrennen.forEach((f) => f());
 		},
 		async senden(obj, erwarte, timeout = 4000) {
+			if (this.art === 'wlan') return this.wlanSenden(obj, erwarte, Math.max(timeout, 8000));
 			if (!this.writer) throw new Error('Nicht verbunden');
 			const p = erwarte ? new Promise((res, rej) => {
 				const t = setTimeout(() => { this.warteAuf = null; rej(new Error('Keine Antwort vom Panel')); }, timeout);
-				this.warteAuf = { typen: erwarte, res: (d) => { clearTimeout(t); res(d); } };
+				this.warteAuf = { typen: erwarte, res: (d) => { clearTimeout(t); res(d); }, rej: (e) => { clearTimeout(t); rej(e); } };
 			}) : null;
 			await this.writer.write(new TextEncoder().encode(JSON.stringify(obj) + '\n'));
 			return p;
 		},
+		wlanSenden(obj, erwarte, timeout) {
+			if (!this.offen()) return Promise.reject(new Error('Nicht verbunden'));
+			const id = ++this.nr;
+			const p = new Promise((res, rej) => {
+				const t = setTimeout(() => { delete this.offeneAnfragen[id]; rej(new Error('Keine Antwort vom Panel (WLAN)')); }, timeout);
+				this.offeneAnfragen[id] = (a) => {
+					clearTimeout(t);
+					if (a.fehler) return rej(new Error('WLAN-Verbindung: ' + a.fehler));
+					const d = a.daten || {};
+					if (d.typ === 'fehler') { const e = new Error(d.text || 'Fehler'); e.kennwortFalsch = !!d.kennwort_falsch; return rej(e); }
+					res(d);
+				};
+			});
+			this.fenster.postMessage({ kw: 'befehl', id, befehl: { ...obj, kennwort: this.kennwort } }, 'http://' + this.adresse);
+			return erwarte ? p : (p.catch(() => {}), Promise.resolve());
+		},
 		async info() {  // wartet, bis die Firmware antwortet (startet evtl. gerade)
+			if (this.art === 'wlan') return this.senden({ cmd: 'info' }, ['info']);
 			for (let i = 0; i < 6; i++) {
 				try { return await this.senden({ cmd: 'info' }, ['info'], 1500); } catch { /* nochmal */ }
 			}
@@ -121,6 +178,7 @@
 				let d;
 				try { d = JSON.parse(z.slice(4)); } catch { return; }
 				if (this.warteAuf && this.warteAuf.typen.includes(d.typ)) { const w = this.warteAuf; this.warteAuf = null; w.res(d); }
+				else if (this.warteAuf && d.typ === 'fehler') { const w = this.warteAuf; this.warteAuf = null; w.rej(new Error(d.text || 'Fehler')); }
 			} else if (z.trim()) this.log(z);
 		},
 		async lesen() {
@@ -140,6 +198,30 @@
 			} catch (e) { this.log('Lesefehler: ' + e.message); }
 		}
 	};
+	window.addEventListener('message', (ev) => S.nachricht(ev));
+	window.kwSeriell = S;  // für den Designer (designer.js)
+	// WLAN-Verbindung mit Abfrage des Kennworts, falls das Panel eines verlangt
+	async function wlanVerbinden(adresse) {
+		let kennwort = '';
+		try { kennwort = sessionStorage.getItem('kw-wlan-kennwort-' + adresse) || ''; } catch {}
+		const d = await S.wlanOeffnen(adresse, kennwort);
+		if (d.kennwort) {
+			for (let i = 0; i < 3; i++) {
+				try { const inf = await S.info(); try { sessionStorage.setItem('kw-wlan-kennwort-' + adresse, S.kennwort); } catch {} return inf; }
+				catch (e) {
+					if (!e.kennwortFalsch) throw e;
+					const k = prompt('WLAN-Kennwort des Panels „' + (d.panel || adresse) + '“:');
+					if (k == null) throw new Error('Abgebrochen');
+					S.kennwort = k;
+				}
+			}
+			throw new Error('Falsches WLAN-Kennwort.');
+		}
+		return S.info();
+	}
+	window.kwWlanVerbinden = wlanVerbinden;
+	const letzteAdresse = () => { try { return localStorage.getItem('kw-wlan-adresse') || ''; } catch { return ''; } };
+	window.kwLetzteAdresse = letzteAdresse;
 	if ('serial' in navigator) navigator.serial.addEventListener('disconnect', (e) => { if (S.port && e.target === S.port) S.schliessen(); });
 
 	// Backup: alle Einstellungen (mit Passwörtern und Token) als Datei, und wieder einspielen
@@ -275,7 +357,28 @@
 					}
 				});
 				await loader.after('hard_reset');
-				zeige('Fertig ✓ Version ' + m.version + ' (' + v.name + ') ist installiert. Das Panel startet neu. Weiter bei „Panel einrichten“.', 100, 'ok');
+				// Betriebsart setzen (gleiche Firmware, nur Einstellung „modus“)
+				const artEl = lbox.querySelector('input[name="kw-betriebsart"]:checked');
+				const art = artEl ? artEl.value : '';
+				let artText = '';
+				if (art) {
+					zeige('Installiert. Stelle Betriebsart „' + (art === 'ha' ? 'Home Assistant' : 'Standard (ohne HA)') + '“ ein …', 100);
+					const p = port;
+					try { await transport.disconnect(); } catch {}
+					transport = loader = null;
+					try {
+						await new Promise((r) => setTimeout(r, 2500));
+						await S.oeffnen(p);
+						const inf = await S.info();
+						if (inf.modus !== art) await S.senden({ cmd: 'set', cfg: { modus: art } }, ['gespeichert'], 5000);
+						artText = art === 'ha' ? ' Betriebsart: Home Assistant.' : ' Betriebsart: Standard (ohne HA) – Design im Designer erstellen.';
+					} catch (e) {
+						artText = ' Betriebsart konnte nicht gesetzt werden (' + e.message + '), bitte im Konfigurator wählen.';
+					}
+					await S.schliessen();
+					port = null;
+				}
+				zeige('Fertig ✓ Version ' + m.version + ' (' + v.name + ') ist installiert.' + artText + ' Weiter bei „Panel einrichten“.', 100, 'ok');
 			} catch (e) { fehler(e); }
 			knopf.disabled = el('abbrechen').disabled = false;
 			await schliessen();
@@ -313,7 +416,9 @@
 	});
 
 	// Abschnitte ein-/ausblenden: data-kw-wenn="feld" (Schalter) oder "feld=wert"
+	const modus = () => (form.modus && form.modus.value === 'standard' ? 'standard' : 'ha');
 	const sichtbar = () => {
+		document.querySelectorAll('#kw-konfigurator [data-kw-nur]').forEach((el) => (el.hidden = el.dataset.kwNur !== modus()));
 		form.querySelectorAll('[data-kw-wenn]').forEach((el) => {
 			const [n, w] = el.dataset.kwWenn.split('=');
 			const f = form.elements[n];
@@ -356,15 +461,27 @@
 		invertiert: tr.querySelector('[data-g=invertiert]').checked
 	})).filter((g) => g.modus !== 'aus');
 
-	async function verbinden() {
+	const adrFeld = q('wlan-adresse', box);
+	if (adrFeld && !adrFeld.value) adrFeld.value = letzteAdresse();
+	async function verbinden(perWlan) {
 		try {
-			if (!('serial' in navigator)) throw new Error('Dieser Browser kann nicht auf USB zugreifen (Chrome oder Edge verwenden).');
-			await S.oeffnen();
-			status('verbunden …', false);
+			if (S.offen()) await S.schliessen();
+			let info;
+			if (perWlan === true) {
+				status('verbinde per WLAN …', false);
+				info = await wlanVerbinden(adrFeld.value);
+			} else {
+				if (!('serial' in navigator)) throw new Error('Dieser Browser kann nicht auf USB zugreifen (Chrome oder Edge verwenden) – oder per WLAN verbinden.');
+				await S.oeffnen();
+				status('verbunden …', false);
+				info = await S.info();
+			}
 			q('verbinden', box).hidden = true;
+			if (q('wlan-box', box)) q('wlan-box', box).hidden = true;
 			q('trennen', box).hidden = false;
-			zeigeInfo(await S.info());
-			status('verbunden', true);
+			zeigeInfo(info);
+			if (adrFeld && info.ip && info.ip !== '0.0.0.0') adrFeld.value = info.ip;
+			status(S.art === 'wlan' ? 'verbunden per WLAN' : 'verbunden per USB', true);
 			wlanSuchen();
 		} catch (e) {
 			const g = q('geraet', box);
@@ -380,6 +497,7 @@
 	S.beimTrennen.push(() => {
 		status('nicht verbunden', false);
 		q('verbinden', box).hidden = false;
+		if (q('wlan-box', box)) q('wlan-box', box).hidden = false;
 		q('trennen', box).hidden = true;
 	});
 	S.log = log;
@@ -406,6 +524,8 @@
 		gesetzt('ha_token', 'gespeichert – leer = unverändert', 'Token einfügen');
 		tokenGesetzt = !!c.ha_token_gesetzt;
 		gesetzt('mqtt_passwort', 'gespeichert – leer = unverändert', 'Passwort');
+		if (form.wlan_kennwort) gesetzt('wlan_kennwort', 'Kennwort gesetzt – leer = unverändert', 'optionales WLAN-Kennwort');
+		if (form.modus) form.modus.dataset.vorher = form.modus.value;
 		gpioTabelle(d.gpio_pins, c.gpio);
 		if (c.wlan_ssid && ![...ssidListe.options].some((o) => o.value === c.wlan_ssid))
 			ssidListe.insertAdjacentHTML('afterbegin', `<option value="${esc(c.wlan_ssid)}">${esc(c.wlan_ssid)}</option>`);
@@ -449,10 +569,12 @@
 	function pruefen() {
 		const fehlt = [];
 		const wlan = ssidEcht && !ssidFeld.value.trim() ? (ssidListe.value === '__anders' ? ssidFeld : ssidListe) : ssidFeld;
-		if (!ssidFeld.value.trim()) fehlt.push([wlan, 'WLAN-Netzwerk']);
-		if (!form.ha_url.value.trim()) fehlt.push([form.ha_url, 'Home-Assistant-Adresse']);
+		const ha = modus() === 'ha';
+		if (ha && !ssidFeld.value.trim()) fehlt.push([wlan, 'WLAN-Netzwerk']);
+		if (!ha) { /* Standard: kein Home Assistant nötig */ }
+		else if (!form.ha_url.value.trim()) fehlt.push([form.ha_url, 'Home-Assistant-Adresse']);
 		else if (!/^https?:\/\/[^\s/]+/.test(form.ha_url.value.trim())) fehlt.push([form.ha_url, 'Home-Assistant-Adresse (mit http:// oder https://)']);
-		if (!tokenGesetzt && !form.ha_token.value.trim()) fehlt.push([form.ha_token, 'Langzeit-Token']);
+		if (ha && !tokenGesetzt && !form.ha_token.value.trim()) fehlt.push([form.ha_token, 'Langzeit-Token']);
 		const pn = form.panel_name.value.trim();
 		if (!pn) fehlt.push([form.panel_name, 'Panel-Name']);
 		else if (!/^[a-z0-9-]+$/.test(pn)) fehlt.push([form.panel_name, 'Panel-Name (nur a–z, 0–9 und „-“)']);
@@ -483,11 +605,15 @@
 			else if (el.type === 'range' || el.type === 'number' || 'zahl' in el.dataset) cfg[el.name] = parseInt(el.value, 10) || 0;
 			else cfg[el.name] = el.value.trim();
 		}
-		for (const f of ['wlan_passwort', 'ha_token', 'mqtt_passwort']) if (!cfg[f]) delete cfg[f];
+		for (const f of ['wlan_passwort', 'ha_token', 'mqtt_passwort', 'wlan_kennwort']) if (!cfg[f]) delete cfg[f];
+		if (form.modus && form.modus.dataset.vorher && form.modus.value !== form.modus.dataset.vorher &&
+			!confirm('Betriebsart auf „' + (modus() === 'ha' ? 'Home Assistant' : 'Standard (ohne HA)') + '“ umstellen? Das Panel startet danach neu.')) return;
 		cfg.gpio = gpioWerte();
 		try {
 			const r = await S.senden({ cmd: 'set', cfg }, ['gespeichert']);
+			if (S.art === 'wlan' && cfg.wlan_kennwort) S.kennwort = cfg.wlan_kennwort;
 			form.wlan_passwort.value = form.ha_token.value = form.mqtt_passwort.value = '';
+			if (form.wlan_kennwort) form.wlan_kennwort.value = '';
 			if (r.neustart) { meldung('Gespeichert. Das Panel startet neu und verbindet sich …', 'ok'); setTimeout(aktualisieren, 9000); }
 			else { meldung('Gespeichert ✓', 'ok'); setTimeout(aktualisieren, 1500); }
 		} catch (err) { meldung(err.message, 'fehler'); }
@@ -577,7 +703,9 @@
 		if (!confirm('Alle Einstellungen (WLAN, Home Assistant, Anzeige, MQTT, Anschlüsse) auf dem Panel löschen?')) return;
 		await befehl('werksreset', 'Zurückgesetzt. Panel startet neu …', 8000)();
 	});
-	knopf('verbinden', verbinden);
+	knopf('verbinden', () => verbinden(false));
+	knopf('wlan-verbinden', () => verbinden(true));
+	if (adrFeld) adrFeld.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); verbinden(true); } });
 	knopf('trennen', trennen);
 	knopf('backup', () => backupSpeichern(meldung));
 	const bDatei = q('backup-datei', box);

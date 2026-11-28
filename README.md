@@ -1,8 +1,12 @@
 # KiraWT32
 
-Eigene Firmware für das **WT32-SC01** (ESP32, 4 oder 16 MB Flash, 8 MB PSRAM, ST7796 320×480, FT6336U Touch) als
-**Home-Assistant-Panel**. Das Panel zeigt ein ganz normales HA-Dashboard. Änderungen am Dashboard erscheinen sofort,
-ohne Neu-Flashen.
+Eigene Firmware für das **WT32-SC01** (ESP32, 4 oder 16 MB Flash, 8 MB PSRAM, ST7796 320×480, FT6336U Touch) mit zwei Betriebsarten:
+
+- **Home Assistant**: Das Panel zeigt ein ganz normales HA-Dashboard. Änderungen erscheinen sofort, ohne Neu-Flashen.
+- **Standard (ohne HA)**: eigenes Design aus dem **Designer**. Tasten, Schalter, Regler und Anzeigen steuern direkt
+  Relais/GPIO, MQTT- oder HTTP-Geräte (z. B. Tasmota, Shelly).
+
+Beides steckt in derselben Firmware, umschalten geht jederzeit im Konfigurator.
 
 **Installieren und einrichten im Browser (Chrome/Edge, USB): https://devsven.de/Key/WT32**
 
@@ -19,7 +23,8 @@ ohne Neu-Flashen.
 - **Anschlüsse (GPIO)**: freie Pins als Eingang, Relais-Ausgang, PWM oder Analog.
 - **Updates** automatisch aus GitHub Releases (Intervall einstellbar) oder per „Jetzt updaten“.
 - **Backup**: alle Einstellungen als Datei sichern und wieder einspielen (Loader und Konfigurator).
-- Alles wird im Browser per USB eingestellt (Konfigurator), auf dem Gerät gibt es keine Einstellseite.
+- Alles wird im Browser eingestellt, **per USB oder WLAN** (Konfigurator, Designer). Auf dem Gerät gibt es keine
+  Einstellseite, nur ein kleines Brückenfenster für die WLAN-Verbindung.
 
 ## Installation
 
@@ -28,6 +33,30 @@ ohne Neu-Flashen.
    Ohne „Einstellungen löschen“ bleiben WLAN, Token usw. erhalten.
 3. **Panel einrichten**: verbinden, WLAN aus der Liste wählen, HA-Adresse, Langzeit-Token und Panel-Name eintragen, speichern.
 4. In HA ein Dashboard mit der Adresse = Panel-Name anlegen (siehe unten).
+
+## Standard-Betrieb und Designer
+
+Im Loader „Standard-Firmware (ohne HA)“ wählen oder im Konfigurator die Betriebsart umstellen. Dann im **Designer**:
+
+- Elemente frei platzieren (ziehen, Größe an der Ecke ändern, 4-px-Raster), mehrere Seiten, Hintergrundfarbe je Seite,
+  Kopfzeile ein/aus, Hoch- oder Querformat.
+- Elemente: Text, Taste, Schalter, Regler, Wert, Balken, Uhr, Fläche, Bild, Seitenwechsel.
+- **Aktionen**: GPIO/Relais (an, aus, umschalten, PWM), MQTT-Nachricht, HTTP-Aufruf (GET/POST/PUT), Seite wechseln,
+  Panel-Befehl (Helligkeit, Display aus/an, Sperren, Neu laden, Update, Neustart). `{wert}` = Wert von Schalter/Regler.
+- **Anzeige-Werte** aus MQTT (auch JSON-Schlüssel wie `AM2301.Temperature`) oder von einem GPIO-Pin.
+- **Vorlagen**: Relais-Schalter, Dimmer (PWM), Temperatur (MQTT), Tasmota (HTTP/MQTT), Shelly, Rollladen,
+  Tür-Kontakt, Uhr, Helligkeit, Navigation, Titelleiste und ganze Seiten.
+- Übertragen per USB oder WLAN, „Vom Panel laden“, Export/Import als Datei. Das Design liegt im Panel-Speicher
+  (`/layout.json`, Bilder als JPEG).
+
+Per MQTT nimmt das Panel Befehle unter `<Panel-Name>/befehl` an (gleiches JSON wie `kirawt32_befehl`).
+
+## WLAN-Zugriff
+
+Konfigurator und Designer können sich per WLAN verbinden: Adresse des Panels eingeben (IP oder `Panelname.local`),
+„Per WLAN verbinden“. Weil devsven.de über HTTPS läuft und das Panel nur HTTP kann, öffnet sich ein kleines Fenster
+vom Panel, das die Daten durchreicht (Pop-ups erlauben). Es nimmt nur Befehle von devsven.de und dieser GitHub-Seite an.
+Abschaltbar und mit optionalem Kennwort unter *Konfigurator → Funktionen*. Die Ersteinrichtung (WLAN-Daten) geht nur per USB.
 
 ## Dashboard in Home Assistant
 
@@ -225,8 +254,8 @@ Eingänge lösen `kirawt32_eingang` aus (`panel`, `pin`, `name`, `wert`).
 | Ordner | Inhalt |
 | --- | --- |
 | `firmware/` | PlatformIO-Projekt (Arduino, LVGL 9, LovyanGFX, ArduinoJson, WebSockets, PubSubClient); Umgebungen `wt32-sc01` (4 MB) und `wt32-sc01-16mb` |
-| `keylink/` | KeyLink-Karten für devsven.de (`SUBPAGES/keylink/WT32/`): Loader, Konfigurator, Layout |
-| `pages/` | GitHub Pages: Skript, Stil, Installer (esptool-js); Firmware wird aus dem neuesten Release gespiegelt |
+| `keylink/` | KeyLink-Karten für devsven.de (`SUBPAGES/keylink/WT32/`): Loader, Konfigurator, Designer, Layout |
+| `pages/` | GitHub Pages: Skript, Designer, Stil, Installer (esptool-js); Firmware wird aus dem neuesten Release gespiegelt |
 | `tools/` | `package.sh` (Release-Dateien, Pages, KeyLink), `gen_fonts.sh` (Schriften) |
 
 Lokal bauen: `cd firmware && pio run -e wt32-sc01` (bzw. `-e wt32-sc01-16mb`).

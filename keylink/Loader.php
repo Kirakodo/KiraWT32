@@ -16,16 +16,30 @@ echo kw_kopf();
 	<ol>
 		<li>Panel per USB-Kabel mit dem Computer verbinden.</li>
 		<li><em>Gerät prüfen</em> klicken und den Anschluss wählen (meist „CP210x“ oder „USB Serial“). Chip und Flash werden erkannt, die passende Firmware wird ausgewählt.</li>
-		<li><em>Installieren</em> klicken und warten, bis „Fertig“ erscheint. Danach bei <em>Panel einrichten</em> weitermachen.</li>
+		<li>Firmware wählen (<em>Home Assistant</em> oder <em>Standard ohne HA</em>), <em>Installieren</em> klicken und warten, bis „Fertig“ erscheint. Danach bei <em>Panel einrichten</em> weitermachen.</li>
 	</ol>
 
 	<button type="button" class="btn btn-primary mb-3" data-kw="pruefen"><i class="fas fa-search"></i> Gerät prüfen</button>
 
 	<div data-kw="geprueft" hidden>
 		<div class="row g-2 mb-3" data-kw="scan"></div>
+		<label class="form-label fw-semibold">Firmware wählen</label>
+		<div class="row g-2 mb-3">
+			<div class="col-md-6"><label class="border rounded p-3 h-100 d-block" style="cursor:pointer">
+				<input class="form-check-input me-1" type="radio" name="kw-betriebsart" value="ha" data-kw="art-ha" checked>
+				<strong>Home-Assistant-Firmware</strong><br>
+				<span class="small text-muted">Zeigt deine HA-Dashboards an und steuert alles, was HA kann. Braucht Home Assistant und einen Token.</span>
+			</label></div>
+			<div class="col-md-6"><label class="border rounded p-3 h-100 d-block" style="cursor:pointer">
+				<input class="form-check-input me-1" type="radio" name="kw-betriebsart" value="standard" data-kw="art-standard">
+				<strong>Standard-Firmware (ohne HA)</strong><br>
+				<span class="small text-muted">Eigenes Design aus dem <em>Designer</em>. Tasten und Anzeigen steuern direkt Relais/GPIO, MQTT- oder HTTP-Geräte.</span>
+			</label></div>
+		</div>
+		<p class="small text-muted mb-3">Beides steckt in derselben Firmware. Die Wahl lässt sich später im Konfigurator ohne Neuinstallation ändern.</p>
 		<div class="row g-2 align-items-end mb-2">
 			<div class="col-sm-6 col-lg-4">
-				<label class="form-label" for="kw-variante">Firmware-Variante</label>
+				<label class="form-label" for="kw-variante">Firmware-Variante (Speichergröße)</label>
 				<select class="form-select" id="kw-variante" data-kw="variante"></select>
 			</div>
 		</div>
