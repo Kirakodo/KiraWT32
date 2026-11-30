@@ -1,0 +1,38 @@
+name: Keylink-Dateiliste
+
+# Schreibt keylink/_dateien.txt (Git-Prüfsumme + Dateiname je Zeile).
+# devsven.de (_update.php) liest diese Liste über raw.githubusercontent.com,
+# damit es nicht die GitHub-API (60 Abrufe/Stunde je IP) braucht.
+
+on:
+  push:
+    branches: [main]
+    paths: ['keylink/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: keylink-liste
+  cancel-in-progress: false
+
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Liste schreiben
+        run: |
+          git ls-files -s keylink | awk '{print $2"  "substr($4, 9)}' | grep -v '  _dateien\.txt$' > keylink/_dateien.txt
+          cat keylink/_dateien.txt
+          if git diff --quiet -- keylink/_dateien.txt; then
+            echo "Liste unverändert."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add keylink/_dateien.txt
+          git commit -m "Keylink-Dateiliste aktualisiert"
+          git pull --rebase origin main
+          git push origin HEAD:main

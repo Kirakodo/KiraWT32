@@ -1,10 +1,13 @@
 <?php
 /* Selbst-Update für den KeyLink-Bereich WT32 (Datei mit _ = keine eigene Karte).
-   Holt höchstens alle 10 Minuten die Dateien aus github.com/Kirakodo/KiraWT32 (Ordner keylink/, Zweig main)
-   und schreibt geänderte Dateien NUR in diesen Ordner. Vorher wird die alte Datei in _sicherung/ abgelegt.
+   Holt höchstens alle 10 Minuten keylink/_dateien.txt (Prüfsummen) von raw.githubusercontent.com (Kirakodo/KiraWT32, main)
+   und lädt geänderte Dateien. Keine GitHub-API, daher kein Abruf-Limit.
+   Schreibt NUR in diesen Ordner. Vorher wird die alte Datei in _sicherung/ abgelegt.
    Es wird nie etwas gelöscht. Andere Bereiche der Website werden nicht angefasst.
    Wird von _kw.php geladen, also bei jedem Aufruf einer WT32-Karte. */
 if (!function_exists('kw_update')) {
+	define('KW_UPDATE_QUELLE', 'https://raw.githubusercontent.com/Kirakodo/KiraWT32/main/keylink/');
+
 	function kw_update_holen($url)
 	{
 		if (!ini_get('allow_url_fopen') && function_exists('curl_init')) {
@@ -13,7 +16,7 @@ if (!function_exists('kw_update')) {
 				CURLOPT_RETURNTRANSFER => true,
 				CURLOPT_TIMEOUT => 4,
 				CURLOPT_FOLLOWLOCATION => true,
-				CURLOPT_HTTPHEADER => ['User-Agent: KiraWT32-Keylink', 'Accept: application/vnd.github+json'],
+				CURLOPT_HTTPHEADER => ['User-Agent: KiraWT32-Keylink', 'Accept: */*'],
 			]);
 			$daten = curl_exec($c);
 			$code = (int)curl_getinfo($c, CURLINFO_HTTP_CODE);
@@ -24,7 +27,7 @@ if (!function_exists('kw_update')) {
 			'http' => [
 				'timeout' => 4,
 				'ignore_errors' => true,
-				'header' => "User-Agent: KiraWT32-Keylink\r\nAccept: application/vnd.github+json\r\n",
+				'header' => "User-Agent: KiraWT32-Keylink\r\nAccept: */*\r\n",
 			],
 		]);
 		$daten = @file_get_contents($url, false, $ctx);
@@ -55,23 +58,22 @@ if (!function_exists('kw_update')) {
 		$stand['geprueft'] = time();
 		@file_put_contents($stand_datei, json_encode($stand, JSON_PRETTY_PRINT));
 
-		$liste = kw_update_holen('https://api.github.com/repos/Kirakodo/KiraWT32/contents/keylink?ref=main');
-		$liste = $liste === false ? null : json_decode($liste, true);
-		if (!is_array($liste)) {
-			kw_update_log('GitHub nicht erreichbar, nächster Versuch in 10 Minuten.');
+		// Dateiliste mit Prüfsummen (wird von GitHub Actions gepflegt), ohne GitHub-API und deren Abruf-Limit
+		$liste = kw_update_holen(KW_UPDATE_QUELLE . '_dateien.txt');
+		if ($liste === false || !preg_match_all('/^([0-9a-f]{40})\s+(\S+)\s*$/m', $liste, $treffer, PREG_SET_ORDER)) {
+			kw_update_log('Dateiliste nicht erreichbar, nächster Versuch in 10 Minuten.');
 			flock($sperre, LOCK_UN);
 			return;
 		}
 
-		foreach ($liste as $e) {
-			if (($e['type'] ?? '') !== 'file') continue;
-			$name = (string)($e['name'] ?? '');
-			$sha = (string)($e['sha'] ?? '');
+		foreach ($treffer as $t) {
+			$sha = $t[1];
+			$name = $t[2];
 			// nur einfache Dateinamen mit erlaubter Endung, keine Pfade
 			if (!preg_match('/^[A-Za-z0-9_\-]+\.(php|css|js|json|txt|md)$/', $name)) continue;
 			if (($stand['dateien'][$name] ?? '') === $sha && is_file("$dir/$name")) continue;
 
-			$inhalt = kw_update_holen('https://raw.githubusercontent.com/Kirakodo/KiraWT32/main/keylink/' . rawurlencode($name));
+			$inhalt = kw_update_holen(KW_UPDATE_QUELLE . rawurlencode($name));
 			if ($inhalt === false || $inhalt === '') {
 				kw_update_log("Laden fehlgeschlagen: $name");
 				continue;
