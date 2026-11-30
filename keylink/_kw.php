@@ -1,7 +1,8 @@
 <?php
 /* Gemeinsame Hilfen für die KiraWT32-Bereiche (Datei mit _ = wird nicht als eigene Karte gezeigt).
    Firmware, Installer und Skripte kommen von GitHub Pages (Build aus github.com/Kirakodo/KiraWT32),
-   auf devsven.de liegen nur diese PHP-Dateien. */
+   auf devsven.de liegen nur diese PHP-Dateien. Sie aktualisieren sich selbst aus GitHub (_update.php). */
+@include_once __DIR__ . '/_update.php';
 if (!function_exists('kw_basis')) {
 	function kw_basis()
 	{
