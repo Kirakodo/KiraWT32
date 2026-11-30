@@ -1,0 +1,83 @@
+name: Keylink auf devsven.de
+
+# Ändert sich etwas in keylink/, landen die PHP-Karten automatisch auf devsven.de
+# unter <Webroot>/SUBPAGES/keylink/WT32/. Vorher wird der Server-Stand als Sicherung
+# (Artifact "sicherung-...", 30 Tage) abgelegt. Auf dem Server wird nichts gelöscht.
+#
+# Benötigt (Settings -> Secrets and variables -> Actions):
+#   Secrets:   STRATO_HOST, STRATO_USER, STRATO_PASS
+#   Variablen: STRATO_PROTOKOLL (sftp oder ftps, Standard sftp)
+#              STRATO_WEBROOT   (Ordner der Website auf dem Server, Standard /)
+
+on:
+  push:
+    branches: [main]
+    paths: ['keylink/**', '.github/workflows/keylink-deploy.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: keylink-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HOST: ${{ secrets.STRATO_HOST }}
+      FTP_USER: ${{ secrets.STRATO_USER }}
+      LFTP_PASSWORD: ${{ secrets.STRATO_PASS }}
+      PROTO: ${{ vars.STRATO_PROTOKOLL || 'sftp' }}
+      ROOT: ${{ vars.STRATO_WEBROOT || '/' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zugangsdaten prüfen
+        id: check
+        run: |
+          if [ -z "$HOST" ] || [ -z "$FTP_USER" ] || [ -z "$LFTP_PASSWORD" ]; then
+            echo "::warning::Secrets STRATO_HOST / STRATO_USER / STRATO_PASS fehlen, nichts hochgeladen."
+            echo "ok=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: lftp installieren
+        if: steps.check.outputs.ok == '1'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Verbindung einrichten
+        if: steps.check.outputs.ok == '1'
+        run: |
+          ZIEL="${ROOT%/}/SUBPAGES/keylink/WT32"
+          echo "ZIEL=$ZIEL" >> "$GITHUB_ENV"
+          {
+            echo "set net:max-retries 3"
+            echo "set net:timeout 30"
+            if [ "$PROTO" = "ftps" ]; then
+              echo "set ftp:ssl-force true"
+              echo "set ftp:ssl-protect-data true"
+              echo "open --env-password -u \"$FTP_USER\" ftp://$HOST"
+            else
+              echo "set sftp:auto-confirm yes"
+              echo "open --env-password -u \"$FTP_USER\" sftp://$HOST"
+            fi
+          } > "$RUNNER_TEMP/open.lftp"
+
+      - name: Server-Stand sichern
+        if: steps.check.outputs.ok == '1'
+        run: |
+          mkdir -p sicherung
+          lftp -c "source $RUNNER_TEMP/open.lftp; mirror --verbose \"$ZIEL\" sicherung" || echo "Noch kein Ordner auf dem Server."
+
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.ok == '1'
+        with:
+          name: sicherung-keylink-wt32-${{ github.run_number }}
+          path: sicherung
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Karten hochladen
+        if: steps.check.outputs.ok == '1'
+        run: |
+          lftp -c "source $RUNNER_TEMP/open.lftp; mkdir -p -f \"$ZIEL\"; mirror -R --verbose keylink \"$ZIEL\""
