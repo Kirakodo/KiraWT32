@@ -201,4 +201,3 @@ sections:
 		<p class="small">Typen: <code>licht</code>, <code>schalter</code>, <code>sensor</code>, <code>thermostat</code>, <code>rollo</code>, <code>media</code>, <code>kamera</code>, <code>alarm</code>, <code>wetter</code>, <code>uhr</code>, <code>szene</code>, <code>taste</code> (<code>dienst</code>, <code>daten</code>), <code>seite</code> (<code>ziel</code>), <code>text</code>. Felder: <code>entity</code>, <code>name</code>, <code>breite</code>, <code>hoehe</code>, <code>icon</code>.</p>
 	</details>
 </div>
-<!-- kw-selbstupdate-test 2026-11-30 -->
