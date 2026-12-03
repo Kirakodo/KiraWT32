@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6472"/></marker>
+  </defs>
+  <rect width="960" height="560" rx="16" fill="#f6f7f9"/>
+  <text x="32" y="44" font-size="22" font-weight="700" fill="#1d2127">KiraWT32 – Übersicht</text>
+  <text x="32" y="68" font-size="14" fill="#687080">Wer spricht mit wem</text>
+
+  <!-- GitHub -->
+  <rect x="340" y="92" width="280" height="86" rx="12" fill="#fff" stroke="#d0d5dd"/>
+  <text x="480" y="122" font-size="17" font-weight="700" text-anchor="middle" fill="#1d2127">GitHub</text>
+  <text x="480" y="146" font-size="13" text-anchor="middle" fill="#687080">Releases (Firmware .bin)</text>
+  <text x="480" y="165" font-size="13" text-anchor="middle" fill="#687080">Pages (Skripte, Installer)</text>
+
+  <!-- Browser -->
+  <rect x="32" y="232" width="260" height="190" rx="12" fill="#fff" stroke="#3e8eed" stroke-width="2"/>
+  <text x="162" y="262" font-size="17" font-weight="700" text-anchor="middle" fill="#1d2127">Browser (Chrome/Edge)</text>
+  <text x="162" y="284" font-size="13" text-anchor="middle" fill="#687080">devsven.de/Key/WT32</text>
+  <g font-size="14" fill="#1d2127">
+    <rect x="56" y="300" width="212" height="26" rx="6" fill="#eaf2fd"/><text x="70" y="318">Loader – Firmware flashen</text>
+    <rect x="56" y="332" width="212" height="26" rx="6" fill="#eaf2fd"/><text x="70" y="350">Konfigurator – Einstellungen</text>
+    <rect x="56" y="364" width="212" height="26" rx="6" fill="#eaf2fd"/><text x="70" y="382">Designer – eigenes Design</text>
+  </g>
+  <text x="162" y="410" font-size="12" text-anchor="middle" fill="#687080">keine Einstellseite auf dem Gerät</text>
+
+  <!-- Panel -->
+  <rect x="384" y="236" width="192" height="276" rx="18" fill="#1c1f26"/>
+  <rect x="400" y="252" width="160" height="212" rx="6" fill="#0f1115"/>
+  <rect x="408" y="262" width="68" height="56" rx="8" fill="#3a3020"/><circle cx="426" cy="282" r="8" fill="#f5a623"/>
+  <rect x="484" y="262" width="68" height="56" rx="8" fill="#1c2029"/><circle cx="502" cy="282" r="8" fill="#8a919c"/>
+  <rect x="408" y="326" width="144" height="56" rx="8" fill="#1c2029"/><text x="420" y="361" font-size="20" fill="#e8eaed">21,5 °C</text>
+  <rect x="408" y="390" width="144" height="64" rx="8" fill="#1c2029"/><polyline points="416,440 436,428 456,434 476,416 496,420 516,404 544,410" fill="none" stroke="#f5a623" stroke-width="2"/>
+  <text x="480" y="486" font-size="15" font-weight="700" text-anchor="middle" fill="#e8eaed">WT32-SC01</text>
+  <text x="480" y="504" font-size="11" text-anchor="middle" fill="#8a919c">ESP32 · 320×480 · Touch</text>
+
+  <!-- HA -->
+  <rect x="668" y="214" width="260" height="138" rx="12" fill="#fff" stroke="#18bcf2" stroke-width="2"/>
+  <text x="798" y="244" font-size="17" font-weight="700" text-anchor="middle" fill="#1d2127">Home Assistant</text>
+  <text x="798" y="268" font-size="13" text-anchor="middle" fill="#687080">Dashboard mit Adresse = Panel-Name</text>
+  <text x="798" y="288" font-size="13" text-anchor="middle" fill="#687080">z. B. /kirawt32-panel1</text>
+  <text x="798" y="314" font-size="13" text-anchor="middle" fill="#687080">Zustände, Dienste, Verlauf</text>
+  <text x="798" y="334" font-size="13" text-anchor="middle" fill="#687080">Ereignis kirawt32_befehl</text>
+
+  <!-- Geräte -->
+  <rect x="668" y="382" width="260" height="130" rx="12" fill="#fff" stroke="#30a46c" stroke-width="2"/>
+  <text x="798" y="410" font-size="17" font-weight="700" text-anchor="middle" fill="#1d2127">Standard (ohne HA)</text>
+  <text x="798" y="434" font-size="13" text-anchor="middle" fill="#687080">Relais / GPIO am Panel</text>
+  <text x="798" y="454" font-size="13" text-anchor="middle" fill="#687080">MQTT-Broker, Zigbee2MQTT</text>
+  <text x="798" y="474" font-size="13" text-anchor="middle" fill="#687080">HTTP: Shelly, Tasmota, WLED,</text>
+  <text x="798" y="494" font-size="13" text-anchor="middle" fill="#687080">Hue, Sonoff, ioBroker …</text>
+
+  <!-- Pfeile -->
+  <g stroke="#5b6472" stroke-width="2" fill="none">
+    <path d="M292,330 L380,330" marker-end="url(#p)" marker-start="url(#p)"/>
+    <path d="M580,282 L664,282" marker-end="url(#p)" marker-start="url(#p)"/>
+    <path d="M580,446 L664,446" marker-end="url(#p)" marker-start="url(#p)" stroke-dasharray="6 4"/>
+    <path d="M480,178 L480,232" marker-end="url(#p)"/>
+    <path d="M340,150 C220,150 162,170 162,228" marker-end="url(#p)"/>
+  </g>
+  <g font-size="12" fill="#1d2127">
+    <text x="336" y="314" text-anchor="middle">USB oder</text>
+    <text x="336" y="352" text-anchor="middle">WLAN</text>
+    <text x="622" y="270" text-anchor="middle">WebSocket</text>
+    <text x="622" y="302" text-anchor="middle">+ Token</text>
+    <text x="622" y="434" text-anchor="middle">MQTT/HTTP</text>
+    <text x="490" y="210">OTA-Update</text>
+    <text x="200" y="138">Firmware, Skripte</text>
+  </g>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="250" viewBox="0 0 960 250" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs><marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6472"/></marker></defs>
+  <rect width="960" height="250" rx="16" fill="#f6f7f9"/>
+  <text x="32" y="42" font-size="20" font-weight="700" fill="#1d2127">In 4 Schritten zum fertigen Panel</text>
+  <g font-size="13" fill="#687080" text-anchor="middle">
+    <g transform="translate(32,70)">
+      <rect width="200" height="150" rx="12" fill="#fff" stroke="#d0d5dd"/><circle cx="100" cy="34" r="20" fill="#0d6efd"/><text x="100" y="41" font-size="18" font-weight="700" fill="#fff">1</text>
+      <text x="100" y="80" font-size="16" font-weight="700" fill="#1d2127">Anschließen</text>
+      <text x="100" y="104">Panel per USB an den PC,</text><text x="100" y="122">devsven.de/Key/WT32</text><text x="100" y="140">in Chrome/Edge öffnen</text>
+    </g>
+    <g transform="translate(272,70)">
+      <rect width="200" height="150" rx="12" fill="#fff" stroke="#d0d5dd"/><circle cx="100" cy="34" r="20" fill="#0d6efd"/><text x="100" y="41" font-size="18" font-weight="700" fill="#fff">2</text>
+      <text x="100" y="80" font-size="16" font-weight="700" fill="#1d2127">Loader</text>
+      <text x="100" y="104">Gerät prüfen, HA- oder</text><text x="100" y="122">Standard-Firmware wählen,</text><text x="100" y="140">Installieren</text>
+    </g>
+    <g transform="translate(512,70)">
+      <rect width="200" height="150" rx="12" fill="#fff" stroke="#d0d5dd"/><circle cx="100" cy="34" r="20" fill="#0d6efd"/><text x="100" y="41" font-size="18" font-weight="700" fill="#fff">3</text>
+      <text x="100" y="80" font-size="16" font-weight="700" fill="#1d2127">Konfigurator</text>
+      <text x="100" y="104">WLAN, HA-Adresse,</text><text x="100" y="122">Token, Panel-Name,</text><text x="100" y="140">Speichern</text>
+    </g>
+    <g transform="translate(752,70)">
+      <rect width="176" height="150" rx="12" fill="#fff" stroke="#d0d5dd"/><circle cx="88" cy="34" r="20" fill="#30a46c"/><text x="88" y="41" font-size="18" font-weight="700" fill="#fff">4</text>
+      <text x="88" y="80" font-size="16" font-weight="700" fill="#1d2127">Inhalt</text>
+      <text x="88" y="104">HA: Dashboard</text><text x="88" y="122">„kirawt32-panel1“</text><text x="88" y="140">oder Designer</text>
+    </g>
+  </g>
+  <g stroke="#5b6472" stroke-width="2"><line x1="234" y1="145" x2="268" y2="145" marker-end="url(#p)"/><line x1="474" y1="145" x2="508" y2="145" marker-end="url(#p)"/><line x1="714" y1="145" x2="748" y2="145" marker-end="url(#p)"/></g>
+</svg>

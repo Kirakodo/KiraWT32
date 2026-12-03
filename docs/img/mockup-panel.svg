@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <rect width="960" height="640" rx="16" fill="#f6f7f9"/>
+  <text x="32" y="42" font-size="20" font-weight="700" fill="#1d2127">So sieht das Panel aus</text>
+  <text x="928" y="42" font-size="13" text-anchor="end" fill="#c0392b">Mockup (gezeichnet, kein Foto)</text>
+
+  <!-- Panel 1: HA-Dashboard -->
+  <g transform="translate(90,70)">
+    <rect x="-16" y="-14" width="352" height="508" rx="22" fill="#1c1f26"/>
+    <rect width="320" height="480" fill="#0f1115"/>
+    <text x="10" y="28" font-size="20" fill="#e8eaed">Start</text>
+    <text x="310" y="28" font-size="20" text-anchor="end" fill="#e8eaed">12:34</text>
+    <!-- Kacheln -->
+    <rect x="8" y="44" width="148" height="84" rx="12" fill="#3a3020"/>
+    <circle cx="34" cy="70" r="14" fill="#f5a623"/><text x="20" y="114" font-size="15" fill="#e8eaed">Wohnen</text><text x="146" y="114" font-size="13" text-anchor="end" fill="#f5a623">80 %</text>
+    <rect x="164" y="44" width="148" height="84" rx="12" fill="#1c2029"/>
+    <circle cx="190" cy="70" r="14" fill="#2b313c"/><text x="176" y="114" font-size="15" fill="#e8eaed">Küche</text><text x="302" y="114" font-size="13" text-anchor="end" fill="#8a919c">Aus</text>
+    <rect x="8" y="136" width="148" height="84" rx="12" fill="#1c2029"/>
+    <text x="20" y="166" font-size="13" fill="#8a919c">Temperatur</text><text x="20" y="200" font-size="26" fill="#e8eaed">21,5 °C</text>
+    <rect x="164" y="136" width="148" height="84" rx="12" fill="#3a3020"/>
+    <circle cx="190" cy="162" r="14" fill="#f5a623"/><text x="176" y="206" font-size="15" fill="#e8eaed">Kaffee</text><text x="302" y="206" font-size="13" text-anchor="end" fill="#f5a623">An</text>
+    <!-- Gauge -->
+    <rect x="8" y="228" width="148" height="128" rx="12" fill="#1c2029"/>
+    <path d="M38,326 A44,44 0 1 1 126,326" fill="none" stroke="#2b313c" stroke-width="10" stroke-linecap="round"/>
+    <path d="M38,326 A44,44 0 0 1 100,288" fill="none" stroke="#30a46c" stroke-width="10" stroke-linecap="round"/>
+    <text x="82" y="318" font-size="18" text-anchor="middle" fill="#e8eaed">1,8 kW</text>
+    <text x="82" y="346" font-size="12" text-anchor="middle" fill="#8a919c">Verbrauch</text>
+    <!-- Rollo -->
+    <rect x="164" y="228" width="148" height="128" rx="12" fill="#1c2029"/>
+    <text x="176" y="254" font-size="15" fill="#e8eaed">Rollo</text><text x="302" y="254" font-size="13" text-anchor="end" fill="#8a919c">60 %</text>
+    <g fill="#2b313c"><rect x="176" y="270" width="36" height="72" rx="8"/><rect x="220" y="270" width="36" height="72" rx="8"/><rect x="264" y="270" width="36" height="72" rx="8"/></g>
+    <g fill="none" stroke="#e8eaed" stroke-width="2.5" stroke-linecap="round"><path d="M186,312 L194,302 L202,312"/><rect x="232" y="300" width="12" height="12" rx="1"/><path d="M274,300 L282,310 L290,300"/></g>
+    <!-- Verlauf -->
+    <rect x="8" y="364" width="304" height="108" rx="12" fill="#1c2029"/>
+    <text x="20" y="388" font-size="13" fill="#8a919c">Temperatur 24 h</text>
+    <polyline points="20,450 50,440 80,444 110,428 140,420 170,424 200,408 230,412 260,398 300,404" fill="none" stroke="#f5a623" stroke-width="2.5"/>
+    <polyline points="20,458 50,456 80,452 110,450 140,444 170,446 200,440 230,442 260,438 300,440" fill="none" stroke="#3e8eed" stroke-width="2.5"/>
+    <text x="160" y="514" font-size="14" text-anchor="middle" fill="#1d2127" font-weight="600">Home Assistant: normales Dashboard</text>
+  </g>
+
+  <!-- Panel 2: NeonPlan 3D -->
+  <g transform="translate(550,70)">
+    <rect x="-16" y="-14" width="352" height="508" rx="22" fill="#1c1f26"/>
+    <rect width="320" height="480" fill="#070b14"/>
+    <text x="10" y="28" font-size="20" fill="#e8eaed">Grundriss</text>
+    <text x="310" y="28" font-size="20" text-anchor="end" fill="#e8eaed">12:34</text>
+    <g font-size="13" fill="#22d3ee" text-anchor="middle">
+      <rect x="8" y="44" width="56" height="28" rx="8" fill="#0f1828" stroke="#22d3ee"/><text x="36" y="63">EG</text>
+      <rect x="70" y="44" width="56" height="28" rx="8" fill="#0f1828" stroke="#22d3ee" stroke-opacity=".35"/><text x="98" y="63" fill-opacity=".6">OG</text>
+      <rect x="200" y="44" width="52" height="28" rx="8" fill="#0f1828" stroke="#22d3ee"/><text x="226" y="63">3D</text>
+      <rect x="258" y="44" width="54" height="28" rx="8" fill="#0f1828" stroke="#22d3ee"/><text x="285" y="63">⟳</text>
+    </g>
+    <!-- isometrischer Grundriss -->
+    <g stroke="#22d3ee" stroke-width="2" stroke-linejoin="round">
+      <!-- Boden -->
+      <polygon points="160,150 300,230 160,310 20,230" fill="#0f1828"/>
+      <!-- Innenwände (Boden-Linien) -->
+      <line x1="90" y1="190" x2="230" y2="270" stroke-opacity=".7"/>
+      <line x1="195" y1="170" x2="125" y2="210" stroke-opacity=".7"/>
+      <!-- Außenwände hinten -->
+      <polygon points="20,230 160,150 160,118 20,198" fill="#22d3ee" fill-opacity=".10"/>
+      <polygon points="160,150 300,230 300,198 160,118" fill="#22d3ee" fill-opacity=".16"/>
+      <!-- vordere Kante -->
+      <polyline points="20,230 160,310 300,230" fill="none"/>
+    </g>
+    <!-- Fenster -->
+    <line x1="60" y1="190" x2="100" y2="167" stroke="#a5f3fc" stroke-width="4"/>
+    <line x1="230" y1="174" x2="270" y2="197" stroke="#a5f3fc" stroke-width="4"/>
+    <!-- Lampen / Geräte -->
+    <circle cx="150" cy="190" r="9" fill="#f5a623"/><circle cx="150" cy="190" r="16" fill="#f5a623" fill-opacity=".25"/>
+    <circle cx="225" cy="235" r="9" fill="#f5a623"/><circle cx="225" cy="235" r="16" fill="#f5a623" fill-opacity=".25"/>
+    <circle cx="95" cy="235" r="9" fill="#2b313c" stroke="#8a919c"/>
+    <circle cx="165" cy="275" r="9" fill="#2b313c" stroke="#8a919c"/>
+    <g font-size="12" fill="#a5f3fc" text-anchor="middle">
+      <text x="150" y="222">Wohnen</text><text x="230" y="266">Küche</text><text x="90" y="262">Bad</text><text x="165" y="300">Flur</text>
+    </g>
+    <!-- Infozeile -->
+    <rect x="8" y="350" width="304" height="56" rx="12" fill="#0f1828" stroke="#22d3ee" stroke-opacity=".35"/>
+    <circle cx="34" cy="378" r="10" fill="#f5a623"/><text x="54" y="374" font-size="15" fill="#e8eaed">Wohnen · Deckenlicht</text><text x="54" y="394" font-size="12" fill="#8a919c">An · 80 % · antippen = schalten</text>
+    <rect x="8" y="414" width="304" height="56" rx="12" fill="#0f1828" stroke="#22d3ee" stroke-opacity=".35"/>
+    <text x="20" y="440" font-size="13" fill="#8a919c">Darstellung</text><text x="20" y="458" font-size="13" fill="#e8eaed">Grundriss 3D/2D · Kacheln · Bild</text>
+    <text x="160" y="514" font-size="14" text-anchor="middle" fill="#1d2127" font-weight="600">NeonPlan 3D: Grundriss nativ gezeichnet</text>
+  </g>
+</svg>

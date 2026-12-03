@@ -10,6 +10,12 @@ Beides steckt in derselben Firmware, umschalten geht jederzeit im Konfigurator.
 
 **Installieren und einrichten im Browser (Chrome/Edge, USB): https://devsven.de/Key/WT32**
 
+![Panel-Ansicht: HA-Dashboard und NeonPlan 3D (Mockup)](docs/img/mockup-panel.svg)
+
+*Gezeichnete Vorschau (Mockup), kein Foto vom echten Gerät.*
+
+![Übersicht: Browser, Panel, Home Assistant, Geräte, GitHub](docs/img/architektur.svg)
+
 ## Funktionen
 
 - **Normale HA-Dashboards**: Adresse = Panel-Name, z. B. `http://homeassistant.local:8123/kirawt32-panel1`.
@@ -28,6 +34,8 @@ Beides steckt in derselben Firmware, umschalten geht jederzeit im Konfigurator.
 
 ## Installation
 
+![Ablauf: Anschließen, Loader, Konfigurator, Inhalt](docs/img/ablauf.svg)
+
 1. Panel per USB an den PC, https://devsven.de/Key/WT32 in Chrome oder Edge öffnen.
 2. **Loader**: „Gerät prüfen“ erkennt Chip und Flash und wählt die passende Variante (4 MB oder 16 MB), dann „Installieren“.
    Unter „Version“ lässt sich auch eine ältere Version wählen oder eine eigene/fremde Firmware-Datei (.bin, z. B. Tasmota, ESPHome) hochladen. Die Startadresse wird erkannt (Komplettabbild 0x0, App 0x10000).
@@ -35,9 +43,18 @@ Beides steckt in derselben Firmware, umschalten geht jederzeit im Konfigurator.
 3. **Panel einrichten**: verbinden, WLAN aus der Liste wählen, HA-Adresse, Langzeit-Token und Panel-Name eintragen, speichern.
 4. In HA ein Dashboard mit der Adresse = Panel-Name anlegen (siehe unten).
 
+| Loader | Konfigurator (Panel einrichten) |
+| --- | --- |
+| ![Loader](docs/img/loader.png) | ![Konfigurator](docs/img/konfigurator.png) |
+
+*Bildschirmfotos der Web-Seiten, ohne verbundenes Panel.*
+
 ## Standard-Betrieb und Designer
 
 Im Loader „Standard-Firmware (ohne HA)“ wählen oder im Konfigurator die Betriebsart umstellen. Dann im **Designer**:
+
+![Designer mit Seitenvorlage „Start: Uhr + 4 Schalter“](docs/img/designer.png)
+
 
 - Elemente frei platzieren (ziehen, Größe an der Ecke ändern, 4-px-Raster), mehrere Seiten, Hintergrundfarbe je Seite,
   Kopfzeile ein/aus, Hoch- oder Querformat.
