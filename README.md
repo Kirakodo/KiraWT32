@@ -8,6 +8,9 @@ Eigene Firmware für das **WT32-SC01** (ESP32, 4 oder 16 MB Flash, 8 MB PSRAM, S
 
 Beides steckt in derselben Firmware, umschalten geht jederzeit im Konfigurator.
 
+**Aktuelle Version: 0.9.0** (siehe [Releases](https://github.com/Kirakodo/KiraWT32/releases)). Stand: alle Funktionen sind
+gebaut, aber noch nicht auf dem echten Board getestet.
+
 **Installieren und einrichten im Browser (Chrome/Edge, USB): https://devsven.de/Key/WT32**
 
 ![Panel-Ansicht: HA-Dashboard und NeonPlan 3D (Mockup)](docs/img/mockup-panel.svg)
@@ -293,6 +296,25 @@ Eingänge lösen `kirawt32_eingang` aus (`panel`, `pin`, `name`, `wert`).
 - Neue Version veröffentlichen: Nummer in `VERSION` erhöhen und nach `main` pushen. GitHub Actions baut beide
   Varianten und legt ein Release `v<VERSION>` an. Ohne neue Nummer wird nur gebaut, nicht veröffentlicht.
 
+## Web-Seiten (Keylink) und Auto-Update
+
+Die Bedienung im Browser besteht aus vier Karten unter https://devsven.de/Key/WT32:
+
+| Karte | Aufgabe |
+| --- | --- |
+| Loader | Firmware flashen: HA- oder Standard-Firmware, Version wählen, eigene .bin hochladen, Backup |
+| Konfigurator | Panel einrichten (WLAN, HA, MQTT, Anzeige, GPIO, NeonPlan, Updates), per USB oder WLAN |
+| Designer | Design für den Standard-Betrieb |
+| Layout | Layout-JSON als Alternative zum HA-Dashboard |
+
+Die Karten sind dünne PHP-Hüllen (`keylink/`), Skripte und Firmware kommen von GitHub Pages
+(https://kirakodo.github.io/KiraWT32/).
+
+**Selbst-Update der Karten**: `keylink/_update.php` prüft höchstens alle 10 Minuten `keylink/_dateien.txt`
+(Prüfsummen, gepflegt vom Workflow `keylink-liste.yml`) über raw.githubusercontent.com und lädt geänderte Dateien.
+Alte Stände landen in `_sicherung/`, gelöscht wird nichts, und es wird nur im WT32-Ordner geschrieben.
+Ein Push auf `main` reicht also, ein Upload per Hand ist nicht nötig.
+
 ## Ordner
 
 | Ordner | Inhalt |
@@ -300,6 +322,8 @@ Eingänge lösen `kirawt32_eingang` aus (`panel`, `pin`, `name`, `wert`).
 | `firmware/` | PlatformIO-Projekt (Arduino, LVGL 9, LovyanGFX, ArduinoJson, WebSockets, PubSubClient); Umgebungen `wt32-sc01` (4 MB) und `wt32-sc01-16mb` |
 | `keylink/` | KeyLink-Karten für devsven.de (`SUBPAGES/keylink/WT32/`): Loader, Konfigurator, Designer, Layout |
 | `pages/` | GitHub Pages: Skript, Designer, Stil, Installer (esptool-js); Firmware wird aus dem neuesten Release gespiegelt |
+| `docs/img/` | Bilder für dieses README |
+| `.github/workflows/` | `build.yml` (Firmware bauen, Release, Pages), `keylink-liste.yml` (Prüfsummenliste der Karten) |
 | `tools/` | `package.sh` (Release-Dateien, Pages, KeyLink), `gen_fonts.sh` (Schriften) |
 
 Lokal bauen: `cd firmware && pio run -e wt32-sc01` (bzw. `-e wt32-sc01-16mb`).
