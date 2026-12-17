@@ -7,6 +7,8 @@
    Wird von _kw.php geladen, also bei jedem Aufruf einer WT32-Karte. */
 if (!function_exists('kw_update')) {
 	define('KW_UPDATE_QUELLE', 'https://raw.githubusercontent.com/Kirakodo/KiraWT32/main/keylink/');
+	// Nur diese Dateien dürfen aktualisiert werden. Neue Dateien kommen nur per Hand dazu.
+	define('KW_UPDATE_ERLAUBT', ['Loader.php', 'Konfigurator.php', 'Designer.php', 'Layout.php', '_kw.php', '_update.php']);
 
 	function kw_update_holen($url)
 	{
@@ -69,8 +71,8 @@ if (!function_exists('kw_update')) {
 		foreach ($treffer as $t) {
 			$sha = $t[1];
 			$name = $t[2];
-			// nur einfache Dateinamen mit erlaubter Endung, keine Pfade
-			if (!preg_match('/^[A-Za-z0-9_\-]+\.(php|css|js|json|txt|md)$/', $name)) continue;
+			// nur die festen Dateien dieses Bereichs, nichts anderes (keine neuen Dateien, keine Pfade)
+			if (!in_array($name, KW_UPDATE_ERLAUBT, true)) continue;
 			if (($stand['dateien'][$name] ?? '') === $sha && is_file("$dir/$name")) continue;
 
 			$inhalt = kw_update_holen(KW_UPDATE_QUELLE . rawurlencode($name));
