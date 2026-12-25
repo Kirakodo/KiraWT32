@@ -1,13 +1,12 @@
 <?php
-/* Selbst-Update für den KeyLink-Bereich WT32 (Datei mit _ = keine eigene Karte).
+/* Update-Prüfung für den KeyLink-Bereich WT32 (Datei mit _ = keine eigene Karte).
    Holt höchstens alle 10 Minuten keylink/_dateien.txt (Prüfsummen) von raw.githubusercontent.com (Kirakodo/KiraWT32, main)
-   und lädt geänderte Dateien. Keine GitHub-API, daher kein Abruf-Limit.
-   Schreibt NUR in diesen Ordner. Vorher wird die alte Datei in _sicherung/ abgelegt.
-   Es wird nie etwas gelöscht. Andere Bereiche der Website werden nicht angefasst.
+   und meldet geänderte Dateien in _update.log. PHP-Dateien werden NICHT automatisch übernommen (Sicherheitssperre).
+   Keine GitHub-API, daher kein Abruf-Limit. Schreibt nur Log und Stand in diesen Ordner.
    Wird von _kw.php geladen, also bei jedem Aufruf einer WT32-Karte. */
 if (!function_exists('kw_update')) {
 	define('KW_UPDATE_QUELLE', 'https://raw.githubusercontent.com/Kirakodo/KiraWT32/main/keylink/');
-	// Nur diese Dateien dürfen aktualisiert werden. Neue Dateien kommen nur per Hand dazu.
+	// Nur diese Dateien werden geprüft.
 	define('KW_UPDATE_ERLAUBT', ['Loader.php', 'Konfigurator.php', 'Designer.php', 'Layout.php', '_kw.php', '_update.php']);
 
 	function kw_update_holen($url)
@@ -89,18 +88,10 @@ if (!function_exists('kw_update')) {
 				$stand['dateien'][$name] = $sha;
 				continue;
 			}
-			if (is_file("$dir/$name")) {
-				$sich = $dir . '/_sicherung/' . date('Y-m-d_His');
-				@mkdir($sich, 0755, true);
-				@copy("$dir/$name", "$sich/$name");
-			}
-			$tmp = "$dir/.$name.neu";
-			if (@file_put_contents($tmp, $inhalt) === strlen($inhalt) && @rename($tmp, "$dir/$name")) {
-				$stand['dateien'][$name] = $sha;
-				kw_update_log("Aktualisiert: $name");
-			} else {
-				@unlink($tmp);
-				kw_update_log("Schreiben fehlgeschlagen: $name");
+			// Sperre: PHP-Dateien werden nie automatisch überschrieben, nur gemeldet (Upload von Hand)
+			if (($stand['gemeldet'][$name] ?? '') !== $sha) {
+				$stand['gemeldet'][$name] = $sha;
+				kw_update_log("Neue Version auf GitHub, bitte von Hand hochladen: $name");
 			}
 		}
 
