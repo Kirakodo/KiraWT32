@@ -702,7 +702,7 @@
 		if (ev.target.closest('[data-ort-suchen]')) {
 			const name = e.ort || '';
 			try {
-				const r = await fetch('/_scripts/php/keylink/wt32/firmware.php?ort=' + encodeURIComponent(name)).then((x) => x.json());
+				const r = await (window.kwHole || fetch)('/_scripts/php/keylink/wt32/firmware.php?ort=' + encodeURIComponent(name)).then((x) => x.json());
 				const o = r.results && r.results[0];
 				if (!o) throw new Error('Ort „' + name + '“ nicht gefunden.');
 				e.breite = +o.latitude.toFixed(3); e.laenge = +o.longitude.toFixed(3); e.ort = o.name;

@@ -12,7 +12,24 @@
 	const quelle = document.currentScript ? document.currentScript.src : 'https://kirakodo.github.io/KiraWT32/';
 	const BASIS = quelle.includes('?datei=') ? quelle.slice(0, quelle.indexOf('?datei=') + 7) : new URL('.', quelle).href;
 	const FW = BASIS + 'firmware/';
-	const manifest = () => fetch(FW + 'manifest.json', { cache: 'no-store' }).then((r) => r.json());
+	// Der Webserver lehnt mehrere gleichzeitige Abrufe manchmal kurz ab (503): dann bis zu 6-mal wiederholen
+	const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+	const hole = async (url, opt) => {
+		for (let n = 1; ; n++) {
+			let r = null, fehler = null;
+			try { r = await fetch(url, opt); } catch (e) { fehler = e; }
+			if (r && ![502, 503, 504].includes(r.status)) return r;
+			if (n >= 6) { if (r) return r; throw fehler; }
+			await pause(400 * n);
+		}
+	};
+	const modul = async (url) => {
+		for (let n = 1; ; n++) {
+			try { return await import(url + (n > 1 && url.includes('?') ? '&n=' + n : '')); } catch (e) { if (n >= 6) throw e; await pause(400 * n); }
+		}
+	};
+	window.kwHole = hole;  // für den Designer (designer.js)
+	const manifest = () => hole(FW + 'manifest.json', { cache: 'no-store' }).then((r) => r.json());
 	const vEl = q('version');
 	if (vEl) manifest().then((m) => (vEl.textContent = m.version)).catch(() => (vEl.textContent = 'unbekannt'));
 
@@ -365,7 +382,7 @@
 		}
 		async function versionenFuellen() {
 			let liste = [];
-			try { liste = await fetch(FW + 'versionen.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])); } catch {}
+			try { liste = await hole(FW + 'versionen.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])); } catch {}
 			neueste = m.version;
 			if (!liste.some((x) => x.version === m.version)) liste.unshift({ version: m.version });
 			vWahl.innerHTML = liste.map((x) => `<option value="${esc(x.version)}">${esc(x.version)}${x.version === neueste ? ' (neueste)' : ''}${x.datum ? ' · ' + esc(x.datum.split('-').reverse().join('.')) : ''}</option>`).join('') +
@@ -391,7 +408,7 @@
 			basis = ver === neueste ? FW : FW + 'v/' + ver + '/';
 			try {
 				vWahl.disabled = true;
-				m = await fetch(basis + 'manifest.json', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('Version ' + ver + ' nicht gefunden'); return r.json(); });
+				m = await hole(basis + 'manifest.json', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('Version ' + ver + ' nicht gefunden'); return r.json(); });
 				variantenFuellen();
 				zeige('Version ' + m.version + ' ausgewählt.', 0);
 			} catch (e) { fehler(e); }
@@ -422,7 +439,7 @@
 				await S.schliessen();
 				port = await navigator.serial.requestPort();
 				zeige('Prüfe das Gerät …', 0);
-				const [{ ESPLoader, Transport }, man] = await Promise.all([import(BASIS + 'esptool/esptool.js'), manifest()]);
+				const [{ ESPLoader, Transport }, man] = [await modul(BASIS + 'esptool/esptool.js'), await manifest()];
 				m = man;
 				const terminal = { clean: () => {}, writeLine: (t) => ausgabe(t + '\n'), write: (t) => ausgabe(t) };
 				transport = new Transport(port, false);
@@ -479,11 +496,12 @@
 				const loeschen = el('loeschen').checked;
 				const teile = loeschen ? [v.komplett] : v.teile;
 				zeige('Lade Firmware ' + m.version + ' (' + v.name + ') …', 0);
-				const dateien = await Promise.all(teile.map(async (t) => {
-					const r = await fetch(basis + t.datei, { cache: 'no-store' });
+				const dateien = [];
+				for (const t of teile) {  // nacheinander, siehe hole()
+					const r = await hole(basis + t.datei, { cache: 'no-store' });
 					if (!r.ok) throw new Error('Datei ' + t.datei + ' nicht gefunden (' + r.status + ')');
-					return { data: new Uint8Array(await r.arrayBuffer()), address: t.adresse };
-				}));
+					dateien.push({ data: new Uint8Array(await r.arrayBuffer()), address: t.adresse });
+				}
 				const gesamt = dateien.reduce((s, d) => s + d.data.length, 0);
 				const fertig = new Array(dateien.length).fill(0);
 				zeige(loeschen ? 'Lösche Speicher und installiere …' : 'Installiere …', 0);
