@@ -8,7 +8,9 @@
 	const q = (n, root = document) => root.querySelector(`[data-kw="${n}"]`);
 	const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-	const BASIS = new URL('.', document.currentScript ? document.currentScript.src : 'https://kirakodo.github.io/KiraWT32/').href;
+	// Auf devsven.de läuft alles über firmware.php?datei=… (gleiche Domain), sonst direkt aus dem Ordner des Skripts
+	const quelle = document.currentScript ? document.currentScript.src : 'https://kirakodo.github.io/KiraWT32/';
+	const BASIS = quelle.includes('?datei=') ? quelle.slice(0, quelle.indexOf('?datei=') + 7) : new URL('.', quelle).href;
 	const FW = BASIS + 'firmware/';
 	const manifest = () => fetch(FW + 'manifest.json', { cache: 'no-store' }).then((r) => r.json());
 	const vEl = q('version');

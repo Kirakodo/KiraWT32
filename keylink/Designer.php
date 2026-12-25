@@ -10,4 +10,4 @@ $v = (int)(time() / 600);
 	<h2><i class="fas fa-pencil-ruler"></i> Designer</h2>
 	<p class="text-muted">Wird geladen …</p>
 </div>
-<script defer src="<?= kw_basis() ?>designer.js?v=<?= $v ?>"></script>
+<script defer src="<?= kw_basis() ?>designer.js&amp;v=<?= $v ?>"></script>

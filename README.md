@@ -310,10 +310,11 @@ Die Bedienung im Browser besteht aus vier Karten unter https://devsven.de/Key/WT
 Die Karten sind dünne PHP-Hüllen (`keylink/`), Skripte und Firmware kommen von GitHub Pages
 (https://kirakodo.github.io/KiraWT32/).
 
-**Selbst-Update der Karten**: `keylink/_update.php` prüft höchstens alle 10 Minuten `keylink/_dateien.txt`
-(Prüfsummen, gepflegt vom Workflow `keylink-liste.yml`) über raw.githubusercontent.com und lädt geänderte Dateien.
-Alte Stände landen in `_sicherung/`, gelöscht wird nichts, und es wird nur im WT32-Ordner geschrieben.
-Ein Push auf `main` reicht also, ein Upload per Hand ist nicht nötig.
+Auf devsven.de laufen sie über `web/firmware.php` (liegt dort unter `/_scripts/php/keylink/wt32/`), weil die
+Sicherheitsregel der Website fremde Skripte sperrt. Neue Skripte und Firmware erscheinen so nach einem Push auf `main` von selbst.
+
+**PHP-Dateien** (`keylink/`, `web/`) werden aus Sicherheitsgründen nicht automatisch übernommen. `keylink/_update.php` meldet
+Änderungen nur in `_update.log`, hochgeladen wird von Hand.
 
 ## Ordner
 
@@ -321,6 +322,7 @@ Ein Push auf `main` reicht also, ein Upload per Hand ist nicht nötig.
 | --- | --- |
 | `firmware/` | PlatformIO-Projekt (Arduino, LVGL 9, LovyanGFX, ArduinoJson, WebSockets, PubSubClient); Umgebungen `wt32-sc01` (4 MB) und `wt32-sc01-16mb` |
 | `keylink/` | KeyLink-Karten für devsven.de (`SUBPAGES/keylink/WT32/`): Loader, Konfigurator, Designer, Layout |
+| `web/` | `firmware.php`: reicht Skripte und Firmware über devsven.de durch |
 | `pages/` | GitHub Pages: Skript, Designer, Stil, Installer (esptool-js); Firmware wird aus dem neuesten Release gespiegelt |
 | `docs/img/` | Bilder für dieses README |
 | `.github/workflows/` | `build.yml` (Firmware bauen, Release, Pages), `keylink-liste.yml` (Prüfsummenliste der Karten) |
